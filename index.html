@@ -140,7 +140,7 @@ a.btn2 { text-decoration: none; }
   </details>
   <details>
     <summary>Backup</summary>
-    <p class="hint">Your projects live only on this phone. Copy a backup into Notes every so often. Pattern files are not part of the backup.</p>
+    <p class="hint">Your projects live only on this phone. Copy a backup into Notes every so often. To restore, paste it into Import by pasting text. Pattern files are not part of the backup.</p>
     <div class="row"><button class="btn2" id="bkAll" type="button">Show backup of all projects</button></div>
     <textarea id="bkText" rows="4" aria-label="Backup text" readonly hidden></textarea>
     <div class="row"><button class="btn2" id="bkCopy" type="button" hidden>Copy</button></div>
@@ -607,9 +607,12 @@ function addProject(obj) {
 function importText(text) {
   var o;
   try { o = JSON.parse(text); } catch (e) { $("impMsg").textContent = "That file could not be read as a project."; return; }
-  Promise.resolve().then(function () { return addProject(o); }).then(function (p) {
-    $("impMsg").textContent = "Imported " + p.name + "."; $("impText").value = ""; renderHome();
-  }, function (e) { $("impMsg").textContent = (e && e.message) || "Could not import."; });
+  var list = o && o.format === "knit-backup" && Array.isArray(o.projects) ? o.projects : [o];
+  if (list.length > 60) { $("impMsg").textContent = "That backup has too many projects."; return; }
+  var done = 0;
+  list.reduce(function (pr, x) { return pr.then(function () { return addProject(x).then(function () { done++; }); }); }, Promise.resolve()).then(function () {
+    $("impMsg").textContent = "Imported " + done + (done === 1 ? " project." : " projects."); $("impText").value = ""; renderHome();
+  }, function (e) { $("impMsg").textContent = (done ? "Imported " + done + ", then stopped: " : "") + ((e && e.message) || "Could not import."); renderHome(); });
 }
 $("impFile").addEventListener("change", function () {
   var f = $("impFile").files && $("impFile").files[0]; if (!f) return;
