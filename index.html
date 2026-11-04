@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Row Counter">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#edf0f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12181f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Row Counter</title>
+<style>
+:root {
+  --bg: #edf0f3; --surface: #ffffff; --ink: #1b2530; --muted: #566475; --line: #d3dae1;
+  --accent: #3f5f7c; --accent-ink: #ffffff; --inc: #26704f; --dec: #a8412a; --warn: #8a5a00;
+  --display: ui-rounded, "SF Pro Rounded", "Avenir Next", system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12181f; --surface: #1b232c; --ink: #e8edf2; --muted: #9aa7b4; --line: #2b3642;
+    --accent: #8fb0cf; --accent-ink: #0f1a24; --inc: #6cc79c; --dec: #f08a6d; --warn: #e0b04a; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.45;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+body.hasbar { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+.wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
+.top { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.top h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 24px; line-height: 1.15; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.eyebrow { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+button, .btn { font: inherit; cursor: pointer; }
+.btn2 { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 10px 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+.btn2.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn2.danger { color: var(--dec); }
+.btn2[disabled] { opacity: .45; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.hint { margin: 0; font-size: 14px; color: var(--muted); }
+#plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+#plist button { width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); color: var(--ink); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 64px; }
+#plist .nm { font-family: var(--display); font-weight: 700; font-size: 19px; overflow-wrap: anywhere; }
+#plist .sub { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; }
+.meta { margin: 8px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rowline { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.big { font-family: var(--display); font-weight: 800; font-size: 76px; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.of { font-size: 20px; font-weight: 600; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+.tags { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { font-size: 13px; font-weight: 700; letter-spacing: .06em; padding: 5px 11px; border-radius: 99px; border: 2px solid var(--accent); }
+.pill.rs { background: var(--accent); color: var(--accent-ink); }
+.pill.ws { background: transparent; color: var(--accent); }
+.pill.inc { border-color: var(--inc); color: var(--inc); }
+.pill.dec { border-color: var(--dec); color: var(--dec); }
+.pill.skip { border-color: var(--muted); color: var(--muted); }
+.instr { margin: 0; font-size: 20px; line-height: 1.4; font-weight: 500; text-wrap: pretty; overflow-wrap: anywhere; }
+.instr.struck { text-decoration: line-through; color: var(--muted); }
+.sts { margin: 0; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sts b { color: var(--ink); font-size: 18px; }
+.note { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+ol.next { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+ol.next li { font-size: 15px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; min-width: 0; }
+ol.next .n { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+ol.next .t { min-width: 0; overflow-wrap: anywhere; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 16px; }
+summary { cursor: pointer; padding: 14px 0; font-weight: 600; min-height: 48px; }
+details[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+details > *:last-child { margin-bottom: 14px; }
+.goto { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.goto label, .goto .lab { font-size: 14px; color: var(--muted); }
+input[type=text], input[type=number], textarea { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); max-width: 100%; }
+input[type=number] { width: 92px; }
+textarea { width: 100%; font-size: 14px; }
+ul.secs { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+ul.secs button { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-height: 48px; }
+ul.secs button[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+ul.secs span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hist { margin: 0 0 14px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.hist li { display: flex; justify-content: space-between; gap: 12px; }
+.hist .v { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.actions { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line);
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.actions .inner { max-width: 520px; margin: 0 auto; display: flex; gap: 10px; }
+#back { flex: 0 0 auto; padding: 0 18px; min-height: 64px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 16px; }
+#done { flex: 1; min-height: 64px; border-radius: 16px; border: 0; background: var(--accent); color: var(--accent-ink); font-family: var(--display); font-weight: 700; font-size: 22px; }
+#done[disabled], #back[disabled] { opacity: .45; }
+.banner { border: 1px solid var(--warn); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.saved { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); font-size: 12px; color: var(--muted); pointer-events: none; opacity: 0; transition: opacity .3s; }
+.saved.on { opacity: 1; }
+button:focus-visible, input:focus-visible, summary:focus-visible, textarea:focus-visible, label.btn2:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:active { transform: scale(.98); }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+a.btn2 { text-decoration: none; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { button:active { transform: none; } .saved { transition: none; } }
+@media (max-width: 380px) { .big { font-size: 64px; } .instr { font-size: 18px; } }
+</style>
+</head>
+<body>
+<div class="saved" id="saved" aria-live="polite">Saved</div>
+
+<div class="wrap" id="home">
+  <div class="top"><h1>Row Counter</h1></div>
+  <div class="banner" id="storeWarn" hidden>This browser is not letting the app save. Your progress will be lost when you close it. Try opening it from the home screen icon.</div>
+  <ul id="plist"></ul>
+  <p class="hint" id="emptyHint" hidden>No projects yet. Send me a pattern in chat and I will make a project file for you. Then tap Import project file.</p>
+  <div class="row">
+    <label class="btn2 primary" for="impFile">Import project file<input id="impFile" type="file" accept=".json,.knit,application/json,text/plain"></label>
+    <button class="btn2" id="newToggle" type="button">New simple counter</button>
+  </div>
+  <p class="hint" id="impMsg" role="status"></p>
+  <details id="newBox">
+    <summary>New simple counter</summary>
+    <div class="goto"><label for="newName">Name</label><input id="newName" type="text" maxlength="80" placeholder="Hat, first try"></div>
+    <div class="goto"><label for="newRows">Rows</label><input id="newRows" type="number" inputmode="numeric" min="1" max="5000" value="100"></div>
+    <div class="goto"><label for="newSide">First row is</label>
+      <select id="newSide"><option value="RS">RS (right side)</option><option value="WS">WS (wrong side)</option></select></div>
+    <button class="btn2 primary" id="newMake" type="button">Create</button>
+  </details>
+  <details>
+    <summary>Import by pasting text</summary>
+    <textarea id="impText" rows="4" aria-label="Project text"></textarea>
+    <div class="row"><button class="btn2" id="impPaste" type="button">Import</button></div>
+  </details>
+  <details>
+    <summary>Backup</summary>
+    <p class="hint">Your projects live only on this phone. Copy a backup into Notes every so often. Pattern files are not part of the backup.</p>
+    <div class="row"><button class="btn2" id="bkAll" type="button">Show backup of all projects</button></div>
+    <textarea id="bkText" rows="4" aria-label="Backup text" readonly hidden></textarea>
+    <div class="row"><button class="btn2" id="bkCopy" type="button" hidden>Copy</button></div>
+    <p class="hint" id="bkMsg" role="status"></p>
+  </details>
+</div>
+
+<div class="wrap" id="proj" hidden>
+  <div class="top"><button class="btn2" id="homeBtn" type="button">&lsaquo; Projects</button></div>
+  <header>
+    <p class="eyebrow" id="pName"></p>
+    <h1 id="secName" style="margin:2px 0 10px;font-family:var(--display);font-size:24px;line-height:1.15;font-weight:700;overflow-wrap:anywhere"></h1>
+    <div class="bar"><i id="secFill"></i></div>
+    <p class="meta"><span id="secProg"></span><span id="allProg"></span></p>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <div class="rowline">
+      <div class="big"><span id="rowNum"></span><span class="of" id="rowOf"></span></div>
+      <div class="tags"><span id="side" class="pill"></span><span id="kind" class="pill" hidden></span></div>
+    </div>
+    <p class="instr" id="instr"></p>
+    <p class="sts" id="stsLine"></p>
+    <p class="note" id="note"></p>
+    <div class="row" id="markRow">
+      <button class="btn2" id="skipBtn" type="button" hidden></button>
+      <button class="btn2" id="addInc" type="button" hidden>Add an increase</button>
+      <button class="btn2" id="addDec" type="button" hidden>Add a decrease</button>
+      <button class="btn2" id="undoMark" type="button" hidden>Undo my change</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Coming up</h2>
+    <ol class="next" id="nextList"></ol>
+  </section>
+
+  <details id="jump">
+    <summary>Lost your place? Jump to a row</summary>
+    <div class="goto">
+      <label for="gotoRow">Go to row</label>
+      <input id="gotoRow" type="number" inputmode="numeric" min="1">
+      <button class="btn2" id="gotoBtn" type="button">Go</button>
+    </div>
+    <div class="goto">
+      <label for="fixSts">I have</label>
+      <input id="fixSts" type="number" inputmode="numeric" min="0">
+      <span class="lab">sts after the last finished row</span>
+      <button class="btn2" id="fixBtn" type="button">Set</button>
+    </div>
+    <ul class="secs" id="secList"></ul>
+  </details>
+
+  <details>
+    <summary>History</summary>
+    <p class="hint" id="histNote"></p>
+    <ol class="hist" id="histList"></ol>
+  </details>
+
+  <details>
+    <summary>Pattern file</summary>
+    <p class="hint" id="fileNote"></p>
+    <div class="row">
+      <a class="btn2 primary" id="fileOpen" href="#" target="_blank" rel="noopener" hidden>Open pattern</a>
+      <label class="btn2" for="fileIn" id="fileLab">Attach a pattern file<input id="fileIn" type="file" accept="application/pdf,image/*"></label>
+      <button class="btn2 danger" id="fileDel" type="button" hidden>Remove file</button>
+    </div>
+  </details>
+
+  <details>
+    <summary>This project</summary>
+    <div class="goto"><label for="renameIn">Name</label><input id="renameIn" type="text" maxlength="80"><button class="btn2" id="renameBtn" type="button">Rename</button></div>
+    <div class="row"><button class="btn2" id="bkOne" type="button">Show backup of this project</button></div>
+    <textarea id="bkOneText" rows="4" readonly hidden aria-label="Project backup text"></textarea>
+    <div class="row"><button class="btn2" id="bkOneCopy" type="button" hidden>Copy</button></div>
+    <p class="hint" id="bkOneMsg" role="status"></p>
+    <div class="row"><button class="btn2 danger" id="delBtn" type="button">Delete this project</button></div>
+  </details>
+</div>
+
+<div class="actions" id="bar" hidden><div class="inner">
+  <button id="back" type="button" aria-label="Go back one row">Back</button>
+  <button id="done" type="button">Row done</button>
+</div></div>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+
+/* ---------- storage (IndexedDB) ---------- */
+var dbp = null;
+function openDb() {
+  return new Promise(function (res, rej) {
+    var r;
+    try { r = indexedDB.open("rowcounter", 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = function () {
+      var d = r.result;
+      d.createObjectStore("projects", { keyPath: "id" });
+      d.createObjectStore("files", { keyPath: "id" });
+    };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+    r.onblocked = function () { rej(new Error("blocked")); };
+  });
+}
+function tx(store, mode, fn) {
+  return dbp.then(function (d) {
+    return new Promise(function (res, rej) {
+      var t = d.transaction(store, mode), s = t.objectStore(store), out;
+      var rq = fn(s);
+      if (rq) rq.onsuccess = function () { out = rq.result; };
+      t.oncomplete = function () { res(out); };
+      t.onerror = function () { rej(t.error); };
+      t.onabort = function () { rej(t.error || new Error("aborted")); };
+    });
+  });
+}
+function dbAll() { return tx("projects", "readonly", function (s) { return s.getAll(); }); }
+function dbPut(p) {
+  return tx("projects", "readwrite", function (s) {
+    return s.put({ id: p.id, name: p.name, created: p.created, updated: Date.now(), data: p.data, progress: p.progress });
+  });
+}
+function dbDel(id) { return tx("projects", "readwrite", function (s) { return s.delete(id); }).then(function () { return tx("files", "readwrite", function (s) { return s.delete(id); }); }); }
+function fileGet(id) { return tx("files", "readonly", function (s) { return s.get(id); }); }
+function filePut(rec) { return tx("files", "readwrite", function (s) { return s.put(rec); }); }
+function fileDelete(id) { return tx("files", "readwrite", function (s) { return s.delete(id); }); }
+
+var saveOk = true, saveTimer = null, pending = false, cur = null, flashTimer = null;
+function flashSaved(ok) {
+  var el = $("saved");
+  el.textContent = ok ? "Saved" : "Could not save";
+  el.className = "saved on";
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(function () { el.className = "saved"; }, ok ? 1200 : 4000);
+}
+function saveSoon() {
+  pending = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 200);
+}
+function flush() {
+  clearTimeout(saveTimer);
+  if (!pending || !cur) return Promise.resolve();
+  pending = false;
+  return dbPut(cur).then(function () { saveOk = true; $("storeWarn").hidden = true; flashSaved(true); }, function () { saveOk = false; $("storeWarn").hidden = false; flashSaved(false); });
+}
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
+window.addEventListener("pagehide", function () { flush(); });
+
+/* ---------- project format ---------- */
+function isInt(n) { return typeof n === "number" && isFinite(n) && Math.floor(n) === n; }
+function parseProject(o) {
+  if (!o || typeof o !== "object" || o.format !== "knit-project" || o.version !== 1) throw new Error("This is not a project file.");
+  if (typeof o.name !== "string" || !o.name || o.name.length > 120) throw new Error("The project needs a name.");
+  if (!Array.isArray(o.texts) || o.texts.length > 3000) throw new Error("The instructions list is missing or too long.");
+  o.texts.forEach(function (t) { if (typeof t !== "string" || t.length > 800) throw new Error("An instruction is invalid."); });
+  if (!Array.isArray(o.sections) || !o.sections.length || o.sections.length > 80) throw new Error("The sections are missing.");
+  var total = 0, data = { texts: o.texts, sections: [] };
+  ["plain", "incText", "decText"].forEach(function (k) { if (typeof o[k] === "string" && o[k].length <= 800) data[k] = o[k]; });
+  o.sections.forEach(function (sec) {
+    if (!sec || typeof sec.name !== "string" || sec.name.length > 160) throw new Error("A section name is invalid.");
+    if (sec.startSide !== "WS" && sec.startSide !== "RS") throw new Error("A section needs a starting side.");
+    if (!Array.isArray(sec.rows) || !sec.rows.length || sec.rows.length > 5000) throw new Error("A section has no rows.");
+    var rows = sec.rows.map(function (r) {
+      if (!Array.isArray(r) || !isInt(r[0]) || r[0] < 0 || r[0] >= o.texts.length) throw new Error("A row is invalid.");
+      var s = r[1] === null || r[1] === undefined ? null : r[1];
+      if (s !== null && (!isInt(s) || s < 0 || s > 2000)) throw new Error("A stitch count is invalid.");
+      var k = r[2] === "inc" || r[2] === "dec" ? r[2] : null;
+      return [r[0], s, k, r[3] ? 1 : 0];
+    });
+    total += rows.length;
+    data.sections.push({ name: sec.name, note: typeof sec.note === "string" ? sec.note.slice(0, 600) : "", startSide: sec.startSide, rows: rows });
+  });
+  if (total > 20000) throw new Error("This project is too big.");
+  var prog = { idx: 0, rec: {}, marks: {} };
+  if (o.progress && typeof o.progress === "object") {
+    if (isInt(o.progress.idx) && o.progress.idx >= 0 && o.progress.idx <= total) prog.idx = o.progress.idx;
+    var rc = o.progress.rec || {};
+    Object.keys(rc).forEach(function (k) { var n = +k; if (isInt(n) && n >= 1 && n <= total && isInt(rc[k]) && rc[k] >= 0 && rc[k] < 5000) prog.rec[n] = rc[k]; });
+    var mk = o.progress.marks || {};
+    Object.keys(mk).forEach(function (k) {
+      var n = +k, m = mk[k];
+      if (isInt(n) && n >= 1 && n <= total && m && (m.d === 1 || m.d === -1) && (m.w === "skip" || m.w === "extra")) prog.marks[n] = { d: m.d, w: m.w };
+    });
+  }
+  return { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name, created: Date.now(), data: data, progress: prog };
+}
+function toExport(p) {
+  var rec = {}, marks = {};
+  Object.keys(p.progress.rec).forEach(function (k) { rec[k] = p.progress.rec[k]; });
+  Object.keys(p.progress.marks).forEach(function (k) { marks[k] = p.progress.marks[k]; });
+  var o = { format: "knit-project", version: 1, name: p.name, texts: p.data.texts, sections: p.data.sections.map(function (s) { return { name: s.name, note: s.note, startSide: s.startSide, rows: s.rows }; }), progress: { idx: p.progress.idx, rec: rec, marks: marks } };
+  ["plain", "incText", "decText"].forEach(function (k) { if (p.data[k]) o[k] = p.data[k]; });
+  return o;
+}
+
+/* ---------- row model ---------- */
+function expand(p) {
+  var rows = [], starts = [];
+  p.data.sections.forEach(function (sec, si) {
+    starts.push(rows.length);
+    for (var i = 0; i < sec.rows.length; i++) {
+      var r = sec.rows[i], ws = (sec.startSide === "WS") === (i % 2 === 0);
+      rows.push({ si: si, i: i + 1, side: ws ? "WS" : "RS", t: p.data.texts[r[0]], s: r[1], k: r[2], abs: !!r[3] });
+    }
+  });
+  p.rows = rows; p.starts = starts;
+}
+function calc(p) {
+  var off = 0, d = [], rec = p.progress.rec, marks = p.progress.marks;
+  for (var n = 1; n <= p.rows.length; n++) {
+    var r = p.rows[n - 1];
+    if (r.s === null) { d.push(null); continue; }
+    if (r.abs) { d.push(r.s); continue; }
+    if (rec[n] !== undefined) { off = rec[n] - r.s; d.push(rec[n]); continue; }
+    if (marks[n]) off += marks[n].d;
+    d.push(r.s + off);
+  }
+  return d;
+}
+
+/* ---------- views ---------- */
+var projects = [];
+function show(view) {
+  $("home").hidden = view !== "home";
+  $("proj").hidden = view !== "proj";
+  $("bar").hidden = view !== "proj";
+  document.body.classList.toggle("hasbar", view === "proj");
+  window.scrollTo(0, 0);
+}
+function renderHome() {
+  var ul = $("plist");
+  ul.textContent = "";
+  projects.sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+  projects.forEach(function (p) {
+    var total = p.data.sections.reduce(function (a, s) { return a + s.rows.length; }, 0);
+    var li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button";
+    var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = p.name;
+    var bar = document.createElement("span"); bar.className = "bar"; var fill = document.createElement("i"); fill.style.width = Math.round(p.progress.idx / total * 100) + "%"; bar.appendChild(fill);
+    var sub = document.createElement("span"); sub.className = "sub"; sub.textContent = p.progress.idx >= total ? "Finished" : "Row " + (p.progress.idx + 1) + " of " + total;
+    b.appendChild(nm); b.appendChild(bar); b.appendChild(sub);
+    b.addEventListener("click", function () { openProject(p.id); });
+    li.appendChild(b); ul.appendChild(li);
+  });
+  $("emptyHint").hidden = projects.length > 0;
+  show("home");
+}
+var fileUrl = null;
+function openProject(id) {
+  var p = projects.filter(function (x) { return x.id === id; })[0];
+  if (!p) return;
+  cur = p; expand(p);
+  $("renameIn").value = p.name;
+  $("bkOneText").hidden = true; $("bkOneCopy").hidden = true; $("bkOneMsg").textContent = "";
+  $("delBtn").textContent = "Delete this project";
+  render();
+  show("proj");
+  loadFile();
+  try { history.replaceState(null, "", "#" + id); } catch (e) {}
+}
+function loadFile() {
+  if (fileUrl) { try { URL.revokeObjectURL(fileUrl); } catch (e) {} fileUrl = null; }
+  var id = cur.id;
+  fileGet(id).then(function (rec) {
+    if (!cur || cur.id !== id) return;
+    if (rec && rec.blob) {
+      fileUrl = URL.createObjectURL(rec.blob);
+      $("fileOpen").href = fileUrl; $("fileOpen").hidden = false;
+      $("fileDel").hidden = false;
+      $("fileLab").firstChild.textContent = "Replace file";
+      $("fileNote").textContent = rec.name + " is saved on this phone.";
+    } else {
+      $("fileOpen").hidden = true; $("fileDel").hidden = true;
+      $("fileLab").firstChild.textContent = "Attach a pattern file";
+      $("fileNote").textContent = "Attach the pattern PDF or a photo so it is one tap away. It stays on this phone.";
+    }
+  }, function () { $("fileNote").textContent = "Could not read the saved file."; });
+}
+
+function histItems(p, disp) {
+  var items = [], keys = Object.keys(p.progress.rec).map(Number).sort(function (a, b) { return a - b; }), prev;
+  keys.forEach(function (n) {
+    var r = p.rows[n - 1], v = p.progress.rec[n], m = p.progress.marks[n], lab = null;
+    if (!r || r.abs) return;
+    if (m) lab = m.w === "skip" ? "skipped the " + (r.k === "dec" ? "decrease" : "increase") : "extra " + (m.d === 1 ? "increase" : "decrease") + ", added on purpose";
+    else if (prev === undefined) { if (r.s !== null && v !== r.s) lab = "had " + v + " sts, " + (v > r.s ? (v - r.s) + " more" : (r.s - v) + " fewer") + " than the pattern"; }
+    else if (v !== prev) {
+      var d = v - prev;
+      if (d === 1 && r.k === "inc") lab = "increase"; else if (d === -1 && r.k === "dec") lab = "decrease";
+      else lab = d > 0 ? "added " + d + ", not in the pattern" : "dropped " + (-d) + ", not in the pattern";
+    }
+    prev = v;
+    if (lab) items.push({ n: n, l: lab, v: v + " sts" });
+  });
+  Object.keys(p.progress.marks).forEach(function (k) {
+    var n = +k;
+    if (p.progress.rec[n] === undefined) {
+      var m = p.progress.marks[n], r = p.rows[n - 1];
+      items.push({ n: n, l: m.w === "skip" ? "skipping the " + (r && r.k === "dec" ? "decrease" : "increase") + " on purpose" : "extra " + (m.d === 1 ? "increase" : "decrease") + ", added on purpose", v: "" });
+    }
+  });
+  items.sort(function (a, b) { return a.n - b.n; });
+  return items;
+}
+
+function render() {
+  var p = cur, rows = p.rows, total = rows.length, idx = p.progress.idx, finished = idx >= total;
+  var disp = calc(p);
+  var r = rows[Math.min(idx, total - 1)], sec = p.data.sections[r.si], n = idx + 1;
+  var mark = finished ? null : p.progress.marks[n];
+  $("pName").textContent = p.name;
+  $("markRow").hidden = finished;
+  ["skipBtn", "addInc", "addDec", "undoMark"].forEach(function (b) { $(b).hidden = true; });
+  if (finished) {
+    $("secName").textContent = "All rows worked";
+    $("rowNum").textContent = "Done"; $("rowOf").textContent = "";
+    $("side").hidden = true; $("kind").hidden = true;
+    $("instr").textContent = "That was the last row. Use Back if you need to return to it."; $("instr").className = "instr";
+    $("stsLine").textContent = ""; $("note").textContent = "";
+    $("secFill").style.width = "100%"; $("secProg").textContent = "All " + total + " rows"; $("allProg").textContent = "100%";
+    $("done").textContent = "Finished"; $("done").disabled = true; $("back").disabled = false;
+  } else {
+    $("secName").textContent = sec.name;
+    $("rowNum").textContent = n; $("rowOf").textContent = "of " + total;
+    var side = $("side"); side.hidden = false; side.textContent = r.side; side.className = "pill " + r.side.toLowerCase();
+    var kind = $("kind"), kw = r.k === "inc" ? "INCREASE" : "DECREASE";
+    if (mark && mark.w === "skip") { kind.hidden = false; kind.className = "pill skip"; kind.textContent = "SKIPPING " + kw; }
+    else if (mark) { kind.hidden = false; kind.className = "pill " + (mark.d === 1 ? "inc" : "dec"); kind.textContent = "EXTRA " + (mark.d === 1 ? "INCREASE" : "DECREASE"); }
+    else if (r.k) { kind.hidden = false; kind.className = "pill " + r.k; kind.textContent = kw; }
+    else kind.hidden = true;
+    var text = r.t, struck = false;
+    if (mark && mark.w === "skip") { if (p.data.plain) text = "Skip it this time. " + p.data.plain; else struck = true; }
+    if (mark && mark.w === "extra") { var xt = mark.d === 1 ? p.data.incText : p.data.decText; text = xt ? "Extra " + (mark.d === 1 ? "increase" : "decrease") + ": " + xt : r.t + " (plus your extra " + (mark.d === 1 ? "increase" : "decrease") + ")"; }
+    $("instr").textContent = text; $("instr").className = "instr" + (struck ? " struck" : "");
+    var shown = disp[n - 1];
+    if (shown === null) $("stsLine").textContent = "";
+    else if (r.s === 0) $("stsLine").textContent = "Bind off all remaining sts.";
+    else { $("stsLine").textContent = ""; var b = document.createElement("b"); b.textContent = shown; $("stsLine").appendChild(b); $("stsLine").appendChild(document.createTextNode(" sts on your needle after this row" + (!r.abs && shown !== r.s ? " (pattern says " + r.s + ")" : ""))); }
+    var nt = sec.note || "";
+    if (mark && mark.w === "skip") nt = "You are skipping this on purpose. Your count stays " + (mark.d === -1 ? "one lower" : "one higher") + " than the pattern from here.";
+    else if (mark) nt = "You added this on purpose. Your count is " + (mark.d === 1 ? "one higher" : "one lower") + " than the pattern from here.";
+    $("note").textContent = nt; $("note").hidden = !nt;
+    $("secFill").style.width = Math.round((r.i - 1) / sec.rows.length * 100) + "%";
+    $("secProg").textContent = "Row " + r.i + " of " + sec.rows.length + " in this part";
+    $("allProg").textContent = Math.round(idx / total * 100) + "% of the whole piece";
+    $("done").textContent = "Row done"; $("done").disabled = false; $("back").disabled = idx === 0;
+    if (mark) $("undoMark").hidden = false;
+    else if (!r.abs && r.s !== null) {
+      if (r.k) { $("skipBtn").hidden = false; $("skipBtn").textContent = "Skip this " + (r.k === "inc" ? "increase" : "decrease"); }
+      else { $("addInc").hidden = false; $("addDec").hidden = false; }
+    }
+  }
+  var nl = $("nextList"); nl.textContent = "";
+  for (var k = 1; k <= 2 && !finished; k++) {
+    var nr = rows[idx + k]; if (!nr) break;
+    var li = document.createElement("li"), a = document.createElement("span"), t = document.createElement("span");
+    a.className = "n"; t.className = "t";
+    a.textContent = (nr.si !== r.si ? p.data.sections[nr.si].name + ": " : "") + "Row " + (idx + k + 1) + " · " + nr.side;
+    t.textContent = nr.t; li.appendChild(a); li.appendChild(t); nl.appendChild(li);
+  }
+  if (!nl.children.length) { var e = document.createElement("li"); e.textContent = finished ? "Nothing left." : "That is the last row."; nl.appendChild(e); }
+  $("gotoRow").max = total;
+  var sl = $("secList"); sl.textContent = "";
+  p.data.sections.forEach(function (s, si) {
+    var li2 = document.createElement("li"), btn = document.createElement("button");
+    btn.type = "button"; if (!finished && si === r.si) btn.setAttribute("aria-current", "true");
+    var a1 = document.createElement("span"), a2 = document.createElement("span"); a1.textContent = s.name; a2.textContent = s.rows.length + " rows";
+    btn.appendChild(a1); btn.appendChild(a2);
+    btn.addEventListener("click", function () { setIdx(p.starts[si]); $("jump").open = false; });
+    li2.appendChild(btn); sl.appendChild(li2);
+  });
+  var hl = $("histList"); hl.textContent = "";
+  var items = histItems(p, disp);
+  items.forEach(function (it) {
+    var li3 = document.createElement("li"), l = document.createElement("span"), v = document.createElement("span");
+    l.textContent = "Row " + it.n + " · " + it.l; v.className = "v"; v.textContent = it.v; li3.appendChild(l); li3.appendChild(v); hl.appendChild(li3);
+  });
+  $("histNote").textContent = "Each time you tap Row done, your stitch count is recorded. Changes from the pattern show up here." + (items.length ? "" : " Nothing different from the pattern yet.");
+}
+function setIdx(n) {
+  var total = cur.rows.length;
+  n = Math.max(0, Math.min(total, n));
+  if (n === cur.progress.idx) { render(); return; }
+  cur.progress.idx = n;
+  render(); saveSoon();
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+}
+
+/* ---------- actions ---------- */
+$("done").addEventListener("click", function () {
+  var p = cur, idx = p.progress.idx; if (idx >= p.rows.length) return;
+  var disp = calc(p), r = p.rows[idx];
+  if (!r.abs && disp[idx] !== null) p.progress.rec[idx + 1] = disp[idx];
+  setIdx(idx + 1);
+});
+$("back").addEventListener("click", function () {
+  var p = cur, idx = p.progress.idx; if (idx <= 0) return;
+  delete p.progress.rec[idx];
+  setIdx(idx - 1);
+});
+function setMark(d, w) { var n = cur.progress.idx + 1; cur.progress.marks[n] = { d: d, w: w }; render(); saveSoon(); }
+$("skipBtn").addEventListener("click", function () { var r = cur.rows[cur.progress.idx]; if (r && r.k) setMark(r.k === "inc" ? -1 : 1, "skip"); });
+$("addInc").addEventListener("click", function () { setMark(1, "extra"); });
+$("addDec").addEventListener("click", function () { setMark(-1, "extra"); });
+$("undoMark").addEventListener("click", function () { delete cur.progress.marks[cur.progress.idx + 1]; render(); saveSoon(); });
+$("gotoBtn").addEventListener("click", function () {
+  var v = parseInt($("gotoRow").value, 10); if (isNaN(v)) return;
+  setIdx(Math.max(1, Math.min(cur.rows.length, v)) - 1); $("jump").open = false; window.scrollTo(0, 0);
+});
+$("fixBtn").addEventListener("click", function () {
+  var v = parseInt($("fixSts").value, 10), idx = cur.progress.idx;
+  if (isNaN(v) || v < 0 || v > 4999 || idx < 1) return;
+  var r = cur.rows[idx - 1]; if (r.abs || r.s === null) return;
+  cur.progress.rec[idx] = v; $("fixSts").value = ""; render(); saveSoon(); $("jump").open = false;
+});
+$("homeBtn").addEventListener("click", function () {
+  flush().then(function () { cur = null; try { history.replaceState(null, "", location.pathname); } catch (e) {} renderHome(); });
+});
+$("renameBtn").addEventListener("click", function () {
+  var v = $("renameIn").value.trim().slice(0, 80); if (!v) return;
+  cur.name = v; render(); saveSoon();
+});
+$("delBtn").addEventListener("click", function () {
+  if ($("delBtn").textContent !== "Tap again to delete for good") { $("delBtn").textContent = "Tap again to delete for good"; return; }
+  var id = cur.id;
+  dbDel(id).then(function () { projects = projects.filter(function (x) { return x.id !== id; }); cur = null; pending = false; try { history.replaceState(null, "", location.pathname); } catch (e) {} renderHome(); }, function () { flashSaved(false); });
+});
+$("fileIn").addEventListener("change", function () {
+  var f = $("fileIn").files && $("fileIn").files[0]; if (!f) return;
+  if (f.size > 40 * 1024 * 1024) { $("fileNote").textContent = "That file is over 40 MB."; return; }
+  filePut({ id: cur.id, name: f.name.slice(0, 120), type: f.type, blob: f }).then(function () { $("fileIn").value = ""; loadFile(); flashSaved(true); }, function () { $("fileNote").textContent = "Could not save the file here."; flashSaved(false); });
+});
+$("fileDel").addEventListener("click", function () { fileDelete(cur.id).then(loadFile); });
+
+function addProject(obj) {
+  var p = parseProject(obj);
+  return dbPut(p).then(function () { projects.push(p); $("storeWarn").hidden = true; return p; });
+}
+function importText(text) {
+  var o;
+  try { o = JSON.parse(text); } catch (e) { $("impMsg").textContent = "That file could not be read as a project."; return; }
+  Promise.resolve().then(function () { return addProject(o); }).then(function (p) {
+    $("impMsg").textContent = "Imported " + p.name + "."; $("impText").value = ""; renderHome();
+  }, function (e) { $("impMsg").textContent = (e && e.message) || "Could not import."; });
+}
+$("impFile").addEventListener("change", function () {
+  var f = $("impFile").files && $("impFile").files[0]; if (!f) return;
+  if (f.size > 8 * 1024 * 1024) { $("impMsg").textContent = "That file is too big for a project."; return; }
+  var rd = new FileReader();
+  rd.onload = function () { importText(String(rd.result)); $("impFile").value = ""; };
+  rd.onerror = function () { $("impMsg").textContent = "Could not open that file."; };
+  rd.readAsText(f);
+});
+$("impPaste").addEventListener("click", function () { importText($("impText").value); });
+$("newToggle").addEventListener("click", function () { $("newBox").open = true; $("newName").focus(); });
+$("newMake").addEventListener("click", function () {
+  var name = $("newName").value.trim().slice(0, 80) || "My project", n = parseInt($("newRows").value, 10);
+  if (isNaN(n) || n < 1 || n > 5000) return;
+  var rows = []; for (var i = 0; i < n; i++) rows.push([0, null, null]);
+  addProject({ format: "knit-project", version: 1, name: name, texts: [""], sections: [{ name: "Rows", startSide: $("newSide").value, rows: rows }] }).then(function () { $("newName").value = ""; $("newBox").open = false; renderHome(); }, function () { flashSaved(false); });
+});
+function copyBox(box, msg) {
+  box.select();
+  try { navigator.clipboard.writeText(box.value).then(function () { msg.textContent = "Copied."; }, function () { msg.textContent = "Select the text and copy it."; }); }
+  catch (e) { msg.textContent = "Select the text and copy it."; }
+}
+$("bkAll").addEventListener("click", function () {
+  flush().then(function () {
+    $("bkText").value = JSON.stringify({ format: "knit-backup", version: 1, projects: projects.map(toExport) });
+    $("bkText").hidden = false; $("bkCopy").hidden = false; $("bkMsg").textContent = "";
+  });
+});
+$("bkCopy").addEventListener("click", function () { copyBox($("bkText"), $("bkMsg")); });
+$("bkOne").addEventListener("click", function () {
+  $("bkOneText").value = JSON.stringify(toExport(cur)); $("bkOneText").hidden = false; $("bkOneCopy").hidden = false; $("bkOneMsg").textContent = "";
+});
+$("bkOneCopy").addEventListener("click", function () { copyBox($("bkOneText"), $("bkOneMsg")); });
+
+/* ---------- start ---------- */
+function loadList() {
+  return dbAll().then(function (list) { projects = list || []; });
+}
+dbp = openDb();
+dbp.then(loadList).then(function () {
+  var id = (location.hash || "").slice(1);
+  if (id && projects.some(function (x) { return x.id === id; })) openProject(id); else renderHome();
+}, function () { $("storeWarn").hidden = false; saveOk = false; projects = []; renderHome(); });
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
+</script>
+</body>
+</html>
