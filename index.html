@@ -88,6 +88,9 @@ ul.secs { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-di
 ul.secs button { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-height: 48px; }
 ul.secs button[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 ul.secs span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.key { margin: 0 0 14px; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 15px; }
+.key dt { font-weight: 700; }
+.key dd { margin: 0; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
 .hist { margin: 0 0 14px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 .hist li { display: flex; justify-content: space-between; gap: 12px; }
 .hist .v { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
@@ -195,6 +198,29 @@ a.btn2 { text-decoration: none; }
     <summary>History</summary>
     <p class="hint" id="histNote"></p>
     <ol class="hist" id="histList"></ol>
+  </details>
+
+  <details>
+    <summary>Stitch key</summary>
+    <dl class="key">
+      <dt>RS / WS</dt><dd>Right side / wrong side of the work facing you.</dd>
+      <dt>K</dt><dd>Knit.</dd>
+      <dt>P</dt><dd>Purl.</dd>
+      <dt>St, sts</dt><dd>Stitch, stitches.</dd>
+      <dt>Kfb</dt><dd>Increase. Knit into the front of the stitch, then the back of the same stitch, then drop it off.</dd>
+      <dt>K2tog</dt><dd>Decrease. Knit 2 stitches together.</dd>
+      <dt>Skp</dt><dd>Decrease. Slip 1 knit-wise, knit 1, pass the slipped stitch over.</dd>
+      <dt>Ssk</dt><dd>Decrease. Slip 2 stitches knit-wise one at a time, then knit them together through the back.</dd>
+      <dt>Yo</dt><dd>Yarn over. Bring the yarn over the needle to make a new stitch and a hole.</dd>
+      <dt>M1</dt><dd>Make 1. Lift the strand between stitches and knit it through the back to add a stitch.</dd>
+      <dt>Slip</dt><dd>Move a stitch to the right needle without knitting it.</dd>
+      <dt>Wyif / wyib</dt><dd>With yarn in front / in back of the work.</dd>
+      <dt>Pm / sm</dt><dd>Place marker / slip marker.</dd>
+      <dt>CO / BO</dt><dd>Cast on / bind off.</dd>
+      <dt>Rep</dt><dd>Repeat.</dd>
+      <dt>Garter</dt><dd>Knit every row. Two rows make one ridge.</dd>
+      <dt>Stockinette</dt><dd>Knit on the RS, purl on the WS.</dd>
+    </dl>
   </details>
 
   <details>
