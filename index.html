@@ -121,6 +121,7 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
 #editBox > .hint { margin-bottom: 12px; }
 #editBox h2 { margin-top: 18px; }
 #editBox h2:first-of-type { margin-top: 0; }
+#moreTools { margin-bottom: 14px; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { button:active { transform: none; } .saved { transition: none; } }
 @media (max-width: 380px) { .big { font-size: 64px; } .instr { font-size: 18px; } }
@@ -247,6 +248,15 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
     <summary>Change the pattern</summary>
     <p class="hint">Changes here are only for this project on this phone. Your place and your recorded counts stay put. If something goes wrong, tap Undo.</p>
 
+    <h2>Make it wider</h2>
+    <p class="hint sp">Tell me how wide your scarf is now and how wide you want it (use the same units for both, inches or cm. 25 cm is about 9.8 in). I add the rows and stitches to both halves of the scarf, so they still match.</p>
+    <div class="goto"><label for="wdNow">Width now</label><input id="wdNow" type="number" step="any" inputmode="decimal" min="1"><label for="wdWant">Want</label><input id="wdWant" type="number" step="any" inputmode="decimal" min="1"></div>
+    <div class="goto"><label for="wdEvery">Increase every</label><input id="wdEvery" type="number" inputmode="numeric" min="2" max="12" value="6"><span class="lab">rows (pattern says 6)</span></div>
+    <p class="hint sp" id="wdInfo" role="status"></p>
+    <div class="row sp"><button class="btn2 primary" id="wdGo" type="button" disabled>Make it wider</button></div>
+
+    <details id="moreTools">
+    <summary>More tools</summary>
     <h2>Repeat rows</h2>
     <p class="hint">Copies a block of rows and adds the copies right after it. Good for making a scarf wider or longer.</p>
     <div class="goto"><label for="rpPart">Part</label><select id="rpPart"></select></div>
@@ -278,6 +288,7 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
     <div class="goto"><input id="shFrom" type="number" inputmode="numeric" min="1" aria-label="First row"><label for="shTo">to</label><input id="shTo" type="number" inputmode="numeric" min="1"></div>
     <p class="hint sp" id="shInfo" role="status"></p>
     <div class="row sp"><button class="btn2" id="shGo" type="button">Change the counts</button></div>
+    </details>
 
     <div class="row"><button class="btn2 danger" id="edUndo" type="button" hidden>Undo last change</button></div>
     <p class="hint" id="edMsg" role="status"></p>
@@ -840,7 +851,8 @@ function editInit() {
   $("edRow").value = n + 1;
   $("shBy").value = ""; $("shFrom").value = 1; $("shTo").value = p.rows.length;
   $("edUndo").hidden = !p.undo;
-  fillBlock("last"); loadRow(); rmInfo(); shInfo();
+  $("wdNow").value = ""; $("wdWant").value = ""; $("wdEvery").value = 6;
+  fillBlock("last"); loadRow(); rmInfo(); shInfo(); wizInfo();
 }
 
 function repInfo() {
@@ -856,16 +868,64 @@ function repInfo() {
   m += oddNote(len * t);
   el.textContent = m; $("rpGo").disabled = false;
 }
+function repeatItems(items, a, b, t, carry, at) {
+  if (!at || at < b) at = b;
+  var net = netOf(items, a, b), seg = items.slice(a - 1, b), copies = [];
+  for (var j = 1; j <= t; j++) seg.forEach(function (it) { var r = it.r.slice(); shiftS(r, j * net); copies.push({ si: it.si, r: r, old: null }); });
+  var after = items.slice(at);
+  if (carry && net) after.forEach(function (it) { shiftS(it.r, t * net); });
+  return { items: items.slice(0, at).concat(copies, after), added: copies.length };
+}
 function doRepeat() {
   var p = cur, items = flatRows(p), a = ival("rpFrom"), b = ival("rpTo"), t = ival("rpTimes");
   var e = rangeErr(items, a, b, true);
   if (e || t === null || t < 1 || t > 500) { finishEdit(e || "Repeat it between 1 and 500 times."); return; }
-  var net = netOf(items, a, b), seg = items.slice(a - 1, b), copies = [];
-  for (var j = 1; j <= t; j++) seg.forEach(function (it) { var r = it.r.slice(); shiftS(r, j * net); copies.push({ si: it.si, r: r, old: null }); });
-  var after = items.slice(b);
-  if ($("rpCarry").checked && net) after.forEach(function (it) { shiftS(it.r, t * net); });
-  var all = items.slice(0, b).concat(copies, after);
-  finishEdit(applyItems(p, all), "Added " + plural(copies.length, "row") + ".");
+  var res = repeatItems(items, a, b, t, $("rpCarry").checked);
+  finishEdit(applyItems(p, res.items), "Added " + plural(res.added, "row") + ".");
+}
+/* one-step "make it wider": repeats a block in the increases and the matching block in the decreases */
+function wizPlan() {
+  var p = cur, items = flatRows(p), now = parseFloat($("wdNow").value), want = parseFloat($("wdWant").value), N = ival("wdEvery");
+  if (!(now > 0) || !(want > 0)) return { err: "Type how wide it is now and how wide you want it." };
+  if (N === null || N < 2 || N > 12 || N % 2) return { err: "Pick an even number of rows between increases, like 4 or 6." };
+  var incSi = -1, decSi = -1, ic = 0, dc = 0;
+  p.data.sections.forEach(function (sec, i) {
+    var a = 0, d = 0; sec.rows.forEach(function (r) { if (r[2] === "inc") a++; if (r[2] === "dec") d++; });
+    if (a > ic) { ic = a; incSi = i; } if (d > dc) { dc = d; decSi = i; }
+  });
+  if (ic < 3 || dc < 3 || incSi === decSi) return { err: "This project does not look like a scarf with increases and decreases. Try More tools instead." };
+  var ia = -1, ie = -1, i;
+  for (i = 0; i < items.length; i++) if (items[i].si === incSi) { ie = i; if (items[i].r[2] === "inc") ia = i; }
+  if (ia + N - 1 > ie) { var mx = Math.floor((ie - ia + 1) / 2) * 2; return { err: "After the last increase this pattern only has " + (ie - ia + 1) + " rows, so the most you can pick is " + mx + "." }; }
+  if (p.progress.idx > ie) return { err: "You are already past the scarf increases, so the new rows would have to be knitted before where you are now. Use More tools if you want to change it anyway." };
+  var a = ia + 1, b = ia + N, net = netOf(items, a, b);
+  if (net <= 0) return { err: "That block does not add a stitch. Try a different number of rows." };
+  var have = calc(p)[ie]; if (have === null || have === undefined) have = items[ie].r[1];
+  if (!have) return { err: "I could not find a stitch count to work from." };
+  var need = Math.round(have * want / now), extra = need - have;
+  if (extra <= 0) return { err: "At " + have + " sts you are already at least as wide as you want." };
+  var t = Math.ceil(extra / net);
+  return { items: items, ie: ie, incSi: incSi, decSi: decSi, a: a, b: b, N: N, net: net, t: t, have: have, need: have + t * net, now: now, want: want };
+}
+function wizInfo() {
+  if (!cur) return;
+  var pl = wizPlan(), el = $("wdInfo");
+  if (pl.err) { el.textContent = pl.err; $("wdGo").disabled = true; return; }
+  var rows = pl.N * pl.t, nm = cur.data.sections[pl.incSi].name;
+  el.textContent = "At " + pl.have + " sts you are " + pl.now + " wide. To reach " + pl.want + " you need about " + pl.need + " sts, which is " + (pl.need - pl.have) + " more" + ". I will add " + plural(rows, "row") + " to the end of the increases and " + plural(rows, "row") + " to the decreases (" + plural(rows * 2, "row") + " in all). The hood gets " + plural(pl.need - pl.have, "st") + " wider too.";
+  $("wdGo").disabled = false;
+}
+function doWider() {
+  var p = cur, pl = wizPlan();
+  if (pl.err) { finishEdit(pl.err); return; }
+  var r1 = repeatItems(pl.items, pl.a, pl.b, pl.t, true, pl.ie + 1), items = r1.items, da = -1, i;
+  for (i = 0; i < items.length; i++) if (items[i].si === pl.decSi && items[i].r[2] === "dec") { da = i + 1; break; }
+  var db = da + pl.N - 1;
+  if (da < 1 || db > items.length || items[db - 1].si !== pl.decSi) { finishEdit("I could not find a matching block in the decreases."); return; }
+  var netD = netOf(items, da, db);
+  if (netD >= 0) { finishEdit("The decreases do not line up with that block. Try a different number of rows."); return; }
+  var r2 = repeatItems(items, da, db, Math.ceil(pl.t * pl.net / -netD), true);
+  finishEdit(applyItems(p, r2.items), "Done. The scarf now goes up to " + pl.need + " sts, with " + plural(r1.added, "row") + " added to each half.");
 }
 function rmInfo() {
   if (!cur) return;
@@ -931,6 +991,8 @@ function doWidth() {
   $("rpTimes").value = times; repInfo();
   $("rpInfo").textContent = "At " + have + " sts you are " + now + " cm wide, so " + want + " cm needs about " + need + " sts, " + extra + " more. Set to " + plural(times, "repeat") + ". " + $("rpInfo").textContent;
 }
+["wdNow", "wdWant", "wdEvery"].forEach(function (id) { $(id).addEventListener("input", wizInfo); });
+$("wdGo").addEventListener("click", doWider);
 ["rpFrom", "rpTo", "rpTimes"].forEach(function (id) { $(id).addEventListener("input", repInfo); });
 ["rmFrom", "rmTo"].forEach(function (id) { $(id).addEventListener("input", rmInfo); });
 ["shFrom", "shTo", "shBy"].forEach(function (id) { $(id).addEventListener("input", shInfo); });
