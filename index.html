@@ -111,6 +111,9 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
 .chk { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; margin-bottom: 14px; }
 .chk input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; }
 .sp { margin-bottom: 14px; }
+.btn2.pick { flex: 1 1 140px; flex-direction: column; gap: 2px; }
+.btn2.pick small { font-weight: 500; font-size: 13px; opacity: .85; }
+.btn2[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 #stBox { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .stline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .stnum { font-family: var(--display); font-weight: 800; font-size: 52px; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -249,9 +252,13 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
     <p class="hint">Changes here are only for this project on this phone. Your place and your recorded counts stay put. If something goes wrong, tap Undo.</p>
 
     <h2>Make it wider</h2>
-    <p class="hint sp">Tell me how wide your scarf is now and how wide you want it (use the same units for both, inches or cm. 25 cm is about 9.8 in). I add the rows and stitches to both halves of the scarf, so they still match.</p>
-    <div class="goto"><label for="wdNow">Width now</label><input id="wdNow" type="number" step="any" inputmode="decimal" min="1"><label for="wdWant">Want</label><input id="wdWant" type="number" step="any" inputmode="decimal" min="1"></div>
-    <div class="goto"><label for="wdEvery">Increase every</label><input id="wdEvery" type="number" inputmode="numeric" min="2" max="12" value="6"><span class="lab">rows (pattern says 6)</span></div>
+    <p class="hint sp">Lay the scarf flat, without stretching it, and measure straight across at the widest part.</p>
+    <div class="goto"><label for="wdUnit">I measure in</label><select id="wdUnit"><option value="in">inches</option><option value="cm">cm</option></select></div>
+    <div class="goto"><label for="wdNow">1. How wide is it now?</label><input id="wdNow" type="number" step="any" inputmode="decimal" min="1"></div>
+    <div class="goto"><label for="wdWant">2. How wide do you want it?</label><input id="wdWant" type="number" step="any" inputmode="decimal" min="1" value="9.8"></div>
+    <p class="hint sp" id="wdNeed" role="status"></p>
+    <p class="hint">3. How often should the increases go?</p>
+    <div class="row sp"><button class="btn2 pick" id="wdE4" type="button" aria-pressed="false">Every 4 rows</button><button class="btn2 pick" id="wdE6" type="button" aria-pressed="true">Every 6 rows</button></div>
     <p class="hint sp" id="wdInfo" role="status"></p>
     <div class="row sp"><button class="btn2 primary" id="wdGo" type="button" disabled>Make it wider</button></div>
 
@@ -851,7 +858,7 @@ function editInit() {
   $("edRow").value = n + 1;
   $("shBy").value = ""; $("shFrom").value = 1; $("shTo").value = p.rows.length;
   $("edUndo").hidden = !p.undo;
-  $("wdNow").value = ""; $("wdWant").value = ""; $("wdEvery").value = 6;
+  $("wdNow").value = ""; $("wdUnit").value = "in"; $("wdWant").value = 9.8; wdN = 6;
   fillBlock("last"); loadRow(); rmInfo(); shInfo(); wizInfo();
 }
 
@@ -884,46 +891,60 @@ function doRepeat() {
   finishEdit(applyItems(p, res.items), "Added " + plural(res.added, "row") + ".");
 }
 /* one-step "make it wider": repeats a block in the increases and the matching block in the decreases */
-function wizPlan() {
-  var p = cur, items = flatRows(p), now = parseFloat($("wdNow").value), want = parseFloat($("wdWant").value), N = ival("wdEvery");
-  if (!(now > 0) || !(want > 0)) return { err: "Type how wide it is now and how wide you want it." };
-  if (N === null || N < 2 || N > 12 || N % 2) return { err: "Pick an even number of rows between increases, like 4 or 6." };
-  var incSi = -1, decSi = -1, ic = 0, dc = 0;
-  p.data.sections.forEach(function (sec, i) {
+var wdN = 6;
+function wizBase() {
+  var p = cur, items = flatRows(p), now = parseFloat($("wdNow").value), want = parseFloat($("wdWant").value);
+  var incSi = -1, decSi = -1, ic = 0, dc = 0, i;
+  p.data.sections.forEach(function (sec, k) {
     var a = 0, d = 0; sec.rows.forEach(function (r) { if (r[2] === "inc") a++; if (r[2] === "dec") d++; });
-    if (a > ic) { ic = a; incSi = i; } if (d > dc) { dc = d; decSi = i; }
+    if (a > ic) { ic = a; incSi = k; } if (d > dc) { dc = d; decSi = k; }
   });
   if (ic < 3 || dc < 3 || incSi === decSi) return { err: "This project does not look like a scarf with increases and decreases. Try More tools instead." };
-  var ia = -1, ie = -1, i;
+  var ia = -1, ie = -1;
   for (i = 0; i < items.length; i++) if (items[i].si === incSi) { ie = i; if (items[i].r[2] === "inc") ia = i; }
-  if (ia + N - 1 > ie) { var mx = Math.floor((ie - ia + 1) / 2) * 2; return { err: "After the last increase this pattern only has " + (ie - ia + 1) + " rows, so the most you can pick is " + mx + "." }; }
   if (p.progress.idx > ie) return { err: "You are already past the scarf increases, so the new rows would have to be knitted before where you are now. Use More tools if you want to change it anyway." };
-  var a = ia + 1, b = ia + N, net = netOf(items, a, b);
-  if (net <= 0) return { err: "That block does not add a stitch. Try a different number of rows." };
   var have = calc(p)[ie]; if (have === null || have === undefined) have = items[ie].r[1];
   if (!have) return { err: "I could not find a stitch count to work from." };
-  var need = Math.round(have * want / now), extra = need - have;
-  if (extra <= 0) return { err: "At " + have + " sts you are already at least as wide as you want." };
-  var t = Math.ceil(extra / net);
-  return { items: items, ie: ie, incSi: incSi, decSi: decSi, a: a, b: b, N: N, net: net, t: t, have: have, need: have + t * net, now: now, want: want };
+  var base = { items: items, incSi: incSi, decSi: decSi, ia: ia, ie: ie, have: have, now: now, want: want };
+  if (!(now > 0) || !(want > 0)) { base.err = "Type how wide it is now."; base.quiet = true; return base; }
+  base.need = Math.round(have * want / now); base.extra = base.need - have;
+  if (base.extra <= 0) base.err = "You have " + have + " stitches across, so you are already as wide as you want.";
+  return base;
+}
+function wizPlan(N) {
+  var base = wizBase(); if (base.err) return base;
+  if (base.ia + N - 1 > base.ie) return { err: "That spacing does not fit the end of this pattern.", base: base };
+  var a = base.ia + 1, b = base.ia + N, net = netOf(base.items, a, b);
+  if (net <= 0) return { err: "That spacing does not add a stitch.", base: base };
+  var t = Math.ceil(base.extra / net);
+  return { items: base.items, ie: base.ie, incSi: base.incSi, decSi: base.decSi, a: a, b: b, N: N, net: net, t: t, have: base.have, need: base.have + t * net };
 }
 function wizInfo() {
   if (!cur) return;
-  var pl = wizPlan(), el = $("wdInfo");
-  if (pl.err) { el.textContent = pl.err; $("wdGo").disabled = true; return; }
-  var rows = pl.N * pl.t, nm = cur.data.sections[pl.incSi].name;
-  el.textContent = "At " + pl.have + " sts you are " + pl.now + " wide. To reach " + pl.want + " you need about " + pl.need + " sts, which is " + (pl.need - pl.have) + " more" + ". I will add " + plural(rows, "row") + " to the end of the increases and " + plural(rows, "row") + " to the decreases (" + plural(rows * 2, "row") + " in all). The hood gets " + plural(pl.need - pl.have, "st") + " wider too.";
+  var u = $("wdUnit").value === "cm" ? " cm" : " in", base = wizBase();
+  [4, 6].forEach(function (N) {
+    var pl = wizPlan(N), btn = $("wdE" + N);
+    btn.textContent = "Every " + N + " rows";
+    if (!pl.err) { var sm = document.createElement("small"); sm.textContent = "adds " + (pl.N * pl.t) + " rows"; btn.appendChild(sm); }
+    btn.setAttribute("aria-pressed", wdN === N ? "true" : "false");
+  });
+  if (base.err) { $("wdNeed").textContent = base.err; $("wdInfo").textContent = ""; $("wdGo").disabled = true; return; }
+  $("wdNeed").textContent = "You have " + base.have + " stitches across now. To be " + base.want + u + " wide you need about " + base.need + ", which is " + base.extra + " more.";
+  var pl = wizPlan(wdN);
+  if (pl.err) { $("wdInfo").textContent = pl.err; $("wdGo").disabled = true; return; }
+  var rows = pl.N * pl.t;
+  $("wdInfo").textContent = "Adds " + plural(rows, "row") + " to the increases and the same to the decreases, so both ends match. The hood gets " + plural(pl.need - pl.have, "st") + " wider too.";
   $("wdGo").disabled = false;
 }
 function doWider() {
-  var p = cur, pl = wizPlan();
+  var p = cur, pl = wizPlan(wdN);
   if (pl.err) { finishEdit(pl.err); return; }
   var r1 = repeatItems(pl.items, pl.a, pl.b, pl.t, true, pl.ie + 1), items = r1.items, da = -1, i;
   for (i = 0; i < items.length; i++) if (items[i].si === pl.decSi && items[i].r[2] === "dec") { da = i + 1; break; }
   var db = da + pl.N - 1;
   if (da < 1 || db > items.length || items[db - 1].si !== pl.decSi) { finishEdit("I could not find a matching block in the decreases."); return; }
   var netD = netOf(items, da, db);
-  if (netD >= 0) { finishEdit("The decreases do not line up with that block. Try a different number of rows."); return; }
+  if (netD >= 0) { finishEdit("The decreases do not line up with that block. Try a different spacing."); return; }
   var r2 = repeatItems(items, da, db, Math.ceil(pl.t * pl.net / -netD), true);
   finishEdit(applyItems(p, r2.items), "Done. The scarf now goes up to " + pl.need + " sts, with " + plural(r1.added, "row") + " added to each half.");
 }
@@ -991,7 +1012,15 @@ function doWidth() {
   $("rpTimes").value = times; repInfo();
   $("rpInfo").textContent = "At " + have + " sts you are " + now + " cm wide, so " + want + " cm needs about " + need + " sts, " + extra + " more. Set to " + plural(times, "repeat") + ". " + $("rpInfo").textContent;
 }
-["wdNow", "wdWant", "wdEvery"].forEach(function (id) { $(id).addEventListener("input", wizInfo); });
+["wdNow", "wdWant"].forEach(function (id) { $(id).addEventListener("input", wizInfo); });
+$("wdUnit").addEventListener("change", function () {
+  var w = parseFloat($("wdWant").value);
+  if ($("wdUnit").value === "cm" && w === 9.8) $("wdWant").value = 25;
+  if ($("wdUnit").value === "in" && w === 25) $("wdWant").value = 9.8;
+  wizInfo();
+});
+$("wdE4").addEventListener("click", function () { wdN = 4; wizInfo(); });
+$("wdE6").addEventListener("click", function () { wdN = 6; wizInfo(); });
 $("wdGo").addEventListener("click", doWider);
 ["rpFrom", "rpTo", "rpTimes"].forEach(function (id) { $(id).addEventListener("input", repInfo); });
 ["rmFrom", "rmTo"].forEach(function (id) { $(id).addEventListener("input", rmInfo); });
