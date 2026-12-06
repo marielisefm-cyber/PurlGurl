@@ -111,6 +111,13 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
 .chk { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; margin-bottom: 14px; }
 .chk input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; }
 .sp { margin-bottom: 14px; }
+#stBox { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.stline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.stnum { font-family: var(--display); font-weight: 800; font-size: 52px; line-height: 1; font-variant-numeric: tabular-nums; }
+.stnum.hit { color: var(--inc); }
+.stof { font-size: 18px; font-weight: 600; color: var(--muted); }
+#stPlus { flex: 1; min-height: 64px; font-size: 20px; }
+#stMinus { min-height: 64px; min-width: 72px; font-size: 20px; }
 #editBox > .hint { margin-bottom: 12px; }
 #editBox h2 { margin-top: 18px; }
 #editBox h2:first-of-type { margin-top: 0; }
@@ -171,6 +178,12 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
     </div>
     <p class="instr" id="instr"></p>
     <p class="sts" id="stsLine"></p>
+    <div id="stBox" hidden>
+      <div class="stline"><span class="lab hint">Stitches this row</span><span class="stnum" id="stNum">0</span><span class="stof" id="stOf"></span></div>
+      <div class="row"><button class="btn2" id="stMinus" type="button" aria-label="Take one stitch off the count">&minus;1</button><button class="btn2 primary" id="stPlus" type="button">+1 stitch</button></div>
+      <div class="goto" style="margin-bottom:0"><label for="stTarget">Row length</label><input id="stTarget" type="number" inputmode="numeric" min="1" max="2000" placeholder="optional"><button class="btn2" id="stZero" type="button">Back to 0</button></div>
+      <label class="chk" style="margin-bottom:0"><input type="checkbox" id="stAuto" checked><span>Go back to 0 when I finish a row</span></label>
+    </div>
     <p class="note" id="note"></p>
     <div class="row" id="markRow">
       <button class="btn2" id="skipBtn" type="button" hidden></button>
@@ -283,6 +296,7 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
   <details>
     <summary>This project</summary>
     <div class="goto"><label for="renameIn">Name</label><input id="renameIn" type="text" maxlength="80"><button class="btn2" id="renameBtn" type="button">Rename</button></div>
+    <label class="chk"><input type="checkbox" id="stShow"><span>Show a stitch counter on the main screen</span></label>
     <div class="row"><button class="btn2" id="bkOne" type="button">Show backup of this project</button></div>
     <textarea id="bkOneText" rows="4" readonly hidden aria-label="Project backup text"></textarea>
     <div class="row"><button class="btn2" id="bkOneCopy" type="button" hidden>Copy</button></div>
@@ -397,6 +411,12 @@ function parseProject(o) {
       if (isInt(n) && n >= 1 && n <= total && m && (m.d === 1 || m.d === -1) && (m.w === "skip" || m.w === "extra")) prog.marks[n] = { d: m.d, w: m.w };
     });
   }
+  if (o.progress && typeof o.progress === "object") {
+    if (isInt(o.progress.st) && o.progress.st >= 0 && o.progress.st <= 99999) prog.st = o.progress.st;
+    if (isInt(o.progress.stTarget) && o.progress.stTarget >= 1 && o.progress.stTarget <= 2000) prog.stTarget = o.progress.stTarget;
+    if (typeof o.progress.stAuto === "boolean") prog.stAuto = o.progress.stAuto;
+    if (typeof o.progress.stShow === "boolean") prog.stShow = o.progress.stShow;
+  }
   return { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name, created: Date.now(), data: data, progress: prog };
 }
 function toExport(p) {
@@ -404,6 +424,7 @@ function toExport(p) {
   Object.keys(p.progress.rec).forEach(function (k) { rec[k] = p.progress.rec[k]; });
   Object.keys(p.progress.marks).forEach(function (k) { marks[k] = p.progress.marks[k]; });
   var o = { format: "knit-project", version: 1, name: p.name, texts: p.data.texts, sections: p.data.sections.map(function (s) { return { name: s.name, note: s.note, startSide: s.startSide, rows: s.rows }; }), progress: { idx: p.progress.idx, rec: rec, marks: marks } };
+  ["st", "stTarget", "stAuto", "stShow"].forEach(function (k) { if (p.progress[k] !== undefined && p.progress[k] !== null) o.progress[k] = p.progress[k]; });
   ["plain", "incText", "decText"].forEach(function (k) { if (p.data[k]) o[k] = p.data[k]; });
   return o;
 }
@@ -525,6 +546,7 @@ function render() {
   var disp = calc(p);
   var r = rows[Math.min(idx, total - 1)], sec = p.data.sections[r.si], n = idx + 1;
   var mark = finished ? null : p.progress.marks[n];
+  renderSt(p, finished);
   $("pName").textContent = p.name;
   $("markRow").hidden = finished;
   ["skipBtn", "addInc", "addDec", "undoMark"].forEach(function (b) { $(b).hidden = true; });
@@ -594,6 +616,19 @@ function render() {
   });
   $("histNote").textContent = "Each time you tap Row done, your stitch count is recorded. Changes from the pattern show up here." + (items.length ? "" : " Nothing different from the pattern yet.");
 }
+function isSimple(p) { return p.data.sections.length === 1 && p.data.texts.length === 1 && p.data.texts[0] === ""; }
+function stOn(p) { return p.progress.stShow === true || (p.progress.stShow === undefined && isSimple(p)); }
+function renderSt(p, finished) {
+  $("stShow").checked = stOn(p);
+  $("stBox").hidden = !stOn(p) || finished;
+  var st = p.progress.st || 0, t = p.progress.stTarget || 0;
+  $("stNum").textContent = st;
+  $("stNum").className = "stnum" + (t && st >= t ? " hit" : "");
+  $("stOf").textContent = t ? "of " + t + (st >= t ? " \u00b7 row complete" : "") : "";
+  $("stAuto").checked = p.progress.stAuto !== false;
+  if (document.activeElement !== $("stTarget")) $("stTarget").value = t || "";
+}
+function stReset(p) { if (stOn(p) && p.progress.stAuto !== false) p.progress.st = 0; }
 function setIdx(n) {
   var total = cur.rows.length;
   n = Math.max(0, Math.min(total, n));
@@ -608,11 +643,13 @@ $("done").addEventListener("click", function () {
   var p = cur, idx = p.progress.idx; if (idx >= p.rows.length) return;
   var disp = calc(p), r = p.rows[idx];
   if (!r.abs && disp[idx] !== null) p.progress.rec[idx + 1] = disp[idx];
+  stReset(p);
   setIdx(idx + 1);
 });
 $("back").addEventListener("click", function () {
   var p = cur, idx = p.progress.idx; if (idx <= 0) return;
   delete p.progress.rec[idx];
+  stReset(p);
   setIdx(idx - 1);
 });
 function setMark(d, w) { var n = cur.progress.idx + 1; cur.progress.marks[n] = { d: d, w: w }; render(); saveSoon(); }
@@ -630,6 +667,19 @@ $("fixBtn").addEventListener("click", function () {
   var r = cur.rows[idx - 1]; if (r.abs || r.s === null) return;
   cur.progress.rec[idx] = v; $("fixSts").value = ""; render(); saveSoon(); $("jump").open = false;
 });
+$("stPlus").addEventListener("click", function () {
+  cur.progress.st = Math.min(99999, (cur.progress.st || 0) + 1); render(); saveSoon();
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+});
+$("stMinus").addEventListener("click", function () { cur.progress.st = Math.max(0, (cur.progress.st || 0) - 1); render(); saveSoon(); });
+$("stZero").addEventListener("click", function () { cur.progress.st = 0; render(); saveSoon(); });
+$("stTarget").addEventListener("change", function () {
+  var v = parseInt($("stTarget").value, 10);
+  if (isNaN(v) || v < 1 || v > 2000) delete cur.progress.stTarget; else cur.progress.stTarget = v;
+  render(); saveSoon();
+});
+$("stAuto").addEventListener("change", function () { cur.progress.stAuto = $("stAuto").checked; saveSoon(); });
+$("stShow").addEventListener("change", function () { cur.progress.stShow = $("stShow").checked; render(); saveSoon(); });
 $("homeBtn").addEventListener("click", function () {
   flush().then(function () { cur = null; try { history.replaceState(null, "", location.pathname); } catch (e) {} renderHome(); });
 });
