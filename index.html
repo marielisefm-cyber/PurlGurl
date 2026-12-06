@@ -107,6 +107,13 @@ button:focus-visible, input:focus-visible, summary:focus-visible, textarea:focus
 button:active { transform: scale(.98); }
 input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 a.btn2 { text-decoration: none; }
+select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); max-width: 100%; }
+.chk { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; margin-bottom: 14px; }
+.chk input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; }
+.sp { margin-bottom: 14px; }
+#editBox > .hint { margin-bottom: 12px; }
+#editBox h2 { margin-top: 18px; }
+#editBox h2:first-of-type { margin-top: 0; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { button:active { transform: none; } .saved { transition: none; } }
 @media (max-width: 380px) { .big { font-size: 64px; } .instr { font-size: 18px; } }
@@ -223,6 +230,45 @@ a.btn2 { text-decoration: none; }
     </dl>
   </details>
 
+  <details id="editBox">
+    <summary>Change the pattern</summary>
+    <p class="hint">Changes here are only for this project on this phone. Your place and your recorded counts stay put. If something goes wrong, tap Undo.</p>
+
+    <h2>Repeat rows</h2>
+    <p class="hint">Copies a block of rows and adds the copies right after it. Good for making a scarf wider or longer.</p>
+    <div class="goto"><label for="rpPart">Part</label><select id="rpPart"></select></div>
+    <div class="row sp"><button class="btn2" id="rpFirst" type="button">First 6 rows of part</button><button class="btn2" id="rpLast" type="button">Last 6 rows of part</button></div>
+    <div class="goto"><label for="rpFrom">Rows</label><input id="rpFrom" type="number" inputmode="numeric" min="1"><label for="rpTo">to</label><input id="rpTo" type="number" inputmode="numeric" min="1"></div>
+    <div class="goto"><label for="rpTimes">Repeat</label><input id="rpTimes" type="number" inputmode="numeric" min="1" max="500" value="1"><span class="lab">more times</span></div>
+    <div class="goto"><label for="wNow">Width now</label><input id="wNow" type="number" step="any" inputmode="decimal" min="1"><label for="wWant">want</label><input id="wWant" type="number" step="any" inputmode="decimal" min="1"><span class="lab">cm</span></div>
+    <div class="row sp"><button class="btn2" id="wCalc" type="button">Work out how many repeats</button></div>
+    <label class="chk"><input type="checkbox" id="rpCarry" checked><span>Carry the new stitch count through the rest of the pattern</span></label>
+    <p class="hint sp" id="rpInfo" role="status"></p>
+    <div class="row sp"><button class="btn2 primary" id="rpGo" type="button">Add the rows</button></div>
+
+    <h2>Take rows out</h2>
+    <div class="goto"><label for="rmFrom">Rows</label><input id="rmFrom" type="number" inputmode="numeric" min="1"><label for="rmTo">to</label><input id="rmTo" type="number" inputmode="numeric" min="1"></div>
+    <label class="chk"><input type="checkbox" id="rmCarry" checked><span>Carry the new stitch count through the rest of the pattern</span></label>
+    <p class="hint sp" id="rmInfo" role="status"></p>
+    <div class="row sp"><button class="btn2" id="rmGo" type="button">Take the rows out</button></div>
+
+    <h2>Change one row</h2>
+    <div class="goto"><label for="edRow">Row</label><input id="edRow" type="number" inputmode="numeric" min="1"><span class="lab" id="edSide"></span></div>
+    <textarea id="edText" rows="4" aria-label="Row instruction" maxlength="800"></textarea>
+    <div class="goto sp"><label for="edSts">Sts after this row</label><input id="edSts" type="number" inputmode="numeric" min="0" max="2000" placeholder="none"></div>
+    <div class="row sp"><button class="btn2" id="edGo" type="button">Save this row</button></div>
+
+    <h2>Change stitch counts</h2>
+    <p class="hint">Adds or takes away stitches from the count on a range of rows. Use a minus sign to take away.</p>
+    <div class="goto"><label for="shBy">Add</label><input id="shBy" type="number" inputmode="numeric" min="-200" max="200" placeholder="7"><span class="lab">sts to rows</span></div>
+    <div class="goto"><input id="shFrom" type="number" inputmode="numeric" min="1" aria-label="First row"><label for="shTo">to</label><input id="shTo" type="number" inputmode="numeric" min="1"></div>
+    <p class="hint sp" id="shInfo" role="status"></p>
+    <div class="row sp"><button class="btn2" id="shGo" type="button">Change the counts</button></div>
+
+    <div class="row"><button class="btn2 danger" id="edUndo" type="button" hidden>Undo last change</button></div>
+    <p class="hint" id="edMsg" role="status"></p>
+  </details>
+
   <details>
     <summary>Pattern file</summary>
     <p class="hint" id="fileNote"></p>
@@ -284,7 +330,7 @@ function tx(store, mode, fn) {
 function dbAll() { return tx("projects", "readonly", function (s) { return s.getAll(); }); }
 function dbPut(p) {
   return tx("projects", "readwrite", function (s) {
-    return s.put({ id: p.id, name: p.name, created: p.created, updated: Date.now(), data: p.data, progress: p.progress });
+    return s.put({ id: p.id, name: p.name, created: p.created, updated: Date.now(), data: p.data, progress: p.progress, undo: p.undo || null });
   });
 }
 function dbDel(id) { return tx("projects", "readwrite", function (s) { return s.delete(id); }).then(function () { return tx("files", "readwrite", function (s) { return s.delete(id); }); }); }
@@ -422,6 +468,8 @@ function openProject(id) {
   $("bkOneText").hidden = true; $("bkOneCopy").hidden = true; $("bkOneMsg").textContent = "";
   $("delBtn").textContent = "Delete this project";
   render();
+  $("edMsg").textContent = "";
+  editInit();
   show("proj");
   loadFile();
   try { history.replaceState(null, "", "#" + id); } catch (e) {}
@@ -646,6 +694,205 @@ $("bkOne").addEventListener("click", function () {
   $("bkOneText").value = JSON.stringify(toExport(cur)); $("bkOneText").hidden = false; $("bkOneCopy").hidden = false; $("bkOneMsg").textContent = "";
 });
 $("bkOneCopy").addEventListener("click", function () { copyBox($("bkOneText"), $("bkOneMsg")); });
+
+/* ---------- changing the pattern ---------- */
+function ival(id) { var v = parseInt($(id).value, 10); return isNaN(v) ? null : v; }
+function flatRows(p) {
+  var out = [], n = 0;
+  p.data.sections.forEach(function (sec, si) { sec.rows.forEach(function (r) { n++; out.push({ si: si, r: r.slice(), old: n }); }); });
+  return out;
+}
+function netOf(items, a, b) {
+  var last = items[b - 1].r[1], prev = a > 1 ? items[a - 2].r[1] : null;
+  if (last !== null && prev !== null) return last - prev;
+  var n = 0;
+  for (var i = a - 1; i < b; i++) { var k = items[i].r[2]; if (k === "inc") n++; else if (k === "dec") n--; }
+  return n;
+}
+function shiftS(r, d) { if (r[1] !== null && r[1] > 0) r[1] = Math.max(1, r[1] + d); }
+function rangeErr(items, a, b, one) {
+  if (a === null || b === null) return "Type the first and last row number.";
+  if (a < 1 || b > items.length || a > b) return "Rows go from 1 to " + items.length + ". Check the numbers.";
+  if (one && items[a - 1].si !== items[b - 1].si) return "Those rows are in two different parts. Pick rows from one part.";
+  return null;
+}
+function compactTexts(p) {
+  var map = {}, nt = [];
+  p.data.sections.forEach(function (s) {
+    s.rows.forEach(function (r) {
+      if (map[r[0]] === undefined) { map[r[0]] = nt.length; nt.push(p.data.texts[r[0]]); }
+      r[0] = map[r[0]];
+    });
+  });
+  if (!nt.length) nt.push("");
+  p.data.texts = nt;
+}
+function textIdx(p, t) {
+  var i = p.data.texts.indexOf(t);
+  if (i < 0) { p.data.texts.push(t); i = p.data.texts.length - 1; }
+  return i;
+}
+function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+function oddNote(n) { return n % 2 ? " That is an odd number of rows, so RS and WS swap for the rest of this part." : ""; }
+
+/* items = the whole pattern as one list; this puts it back into parts and keeps your place and counts */
+function applyItems(p, items) {
+  var secs = p.data.sections, buckets = secs.map(function () { return []; }), map = {}, oldTotal = p.rows.length, curOld = p.progress.idx + 1, newIdx = items.length, k;
+  if (items.length > 20000) return "That would make the project too big.";
+  items.forEach(function (it, j) { buckets[it.si].push(it.r); if (it.old) map[it.old] = j + 1; });
+  for (var i = 0; i < buckets.length; i++) {
+    if (!buckets[i].length) return "A part cannot be left with no rows.";
+    if (buckets[i].length > 5000) return "A part can have at most 5000 rows.";
+  }
+  if (p.progress.idx < oldTotal) {
+    for (k = 0; k < items.length; k++) if (items[k].old && items[k].old >= curOld) { newIdx = k; break; }
+  } else {
+    for (k = items.length - 1; k >= 0; k--) if (items[k].old) { newIdx = k + 1; break; }
+  }
+  var rec = {}, marks = {};
+  Object.keys(p.progress.rec).forEach(function (o) { if (map[o]) rec[map[o]] = p.progress.rec[o]; });
+  Object.keys(p.progress.marks).forEach(function (o) { if (map[o]) marks[map[o]] = p.progress.marks[o]; });
+  p.undo = JSON.stringify({ data: p.data, progress: p.progress });
+  secs.forEach(function (s, j) { s.rows = buckets[j]; });
+  p.progress = { idx: newIdx, rec: rec, marks: marks };
+  compactTexts(p); expand(p); render(); saveSoon(); editInit();
+  return null;
+}
+function finishEdit(err, ok) {
+  $("edMsg").textContent = err || (ok + " The project now has " + cur.rows.length + " rows.");
+}
+
+function fillBlock(last) {
+  var p = cur, si = parseInt($("rpPart").value, 10), n = p.data.sections[si].rows.length, start = p.starts[si] + 1, size = Math.min(6, n);
+  var from = last ? start + n - size : start;
+  $("rpFrom").value = from; $("rpTo").value = from + size - 1;
+  repInfo();
+}
+function editInit() {
+  var p = cur; if (!p) return;
+  var sel = $("rpPart"); sel.textContent = "";
+  p.data.sections.forEach(function (s, si) {
+    var o = document.createElement("option"); o.value = si;
+    o.textContent = s.name + " (rows " + (p.starts[si] + 1) + "-" + (p.starts[si] + s.rows.length) + ")";
+    sel.appendChild(o);
+  });
+  var n = Math.min(p.progress.idx, p.rows.length - 1);
+  sel.value = String(p.rows[n].si);
+  $("rpTimes").value = 1; $("wNow").value = ""; $("wWant").value = "";
+  $("rmFrom").value = ""; $("rmTo").value = "";
+  $("edRow").value = n + 1;
+  $("shBy").value = ""; $("shFrom").value = 1; $("shTo").value = p.rows.length;
+  $("edUndo").hidden = !p.undo;
+  fillBlock(true); loadRow(); rmInfo(); shInfo();
+}
+
+function repInfo() {
+  if (!cur) return;
+  var items = flatRows(cur), a = ival("rpFrom"), b = ival("rpTo"), t = ival("rpTimes"), el = $("rpInfo");
+  var e = rangeErr(items, a, b, true);
+  if (!e && (t === null || t < 1 || t > 500)) e = "Repeat it between 1 and 500 times.";
+  if (e) { el.textContent = e; $("rpGo").disabled = true; return; }
+  var net = netOf(items, a, b), len = b - a + 1, end = items[b - 1].r[1];
+  var m = "Adds " + plural(len * t, "row") + " after row " + b + ". ";
+  if (net === 0) m += "The stitch count stays the same.";
+  else m += "Each repeat " + (net > 0 ? "adds " : "takes away ") + plural(Math.abs(net), "st") + (end !== null ? ", so the count goes from " + end + " to " + (end + net * t) + "." : ".");
+  m += oddNote(len * t);
+  el.textContent = m; $("rpGo").disabled = false;
+}
+function doRepeat() {
+  var p = cur, items = flatRows(p), a = ival("rpFrom"), b = ival("rpTo"), t = ival("rpTimes");
+  var e = rangeErr(items, a, b, true);
+  if (e || t === null || t < 1 || t > 500) { finishEdit(e || "Repeat it between 1 and 500 times."); return; }
+  var net = netOf(items, a, b), seg = items.slice(a - 1, b), copies = [];
+  for (var j = 1; j <= t; j++) seg.forEach(function (it) { var r = it.r.slice(); shiftS(r, j * net); copies.push({ si: it.si, r: r, old: null }); });
+  var after = items.slice(b);
+  if ($("rpCarry").checked && net) after.forEach(function (it) { shiftS(it.r, t * net); });
+  var all = items.slice(0, b).concat(copies, after);
+  finishEdit(applyItems(p, all), "Added " + plural(copies.length, "row") + ".");
+}
+function rmInfo() {
+  if (!cur) return;
+  var items = flatRows(cur), a = ival("rmFrom"), b = ival("rmTo"), el = $("rmInfo");
+  if (a === null && b === null) { el.textContent = ""; $("rmGo").disabled = true; return; }
+  var e = rangeErr(items, a, b, true);
+  if (e) { el.textContent = e; $("rmGo").disabled = true; return; }
+  var net = netOf(items, a, b), len = b - a + 1;
+  el.textContent = "Takes out " + plural(len, "row") + (net ? ", which " + (net > 0 ? "adds " : "takes away ") + plural(Math.abs(net), "st") + " from the count" : "") + "." + oddNote(len);
+  $("rmGo").disabled = false;
+}
+function doRemove() {
+  var p = cur, items = flatRows(p), a = ival("rmFrom"), b = ival("rmTo"), e = rangeErr(items, a, b, true);
+  if (e) { finishEdit(e); return; }
+  var net = netOf(items, a, b), len = b - a + 1;
+  items.splice(a - 1, len);
+  if ($("rmCarry").checked && net) items.slice(a - 1).forEach(function (it) { shiftS(it.r, -net); });
+  finishEdit(applyItems(p, items), "Took out " + plural(len, "row") + ".");
+}
+function loadRow() {
+  if (!cur) return;
+  var n = ival("edRow"), r = n !== null ? cur.rows[n - 1] : null;
+  if (!r) { $("edText").value = ""; $("edSts").value = ""; $("edSide").textContent = ""; return; }
+  $("edText").value = r.t; $("edSts").value = r.s === null ? "" : r.s;
+  $("edSide").textContent = r.side + " row, " + cur.data.sections[r.si].name;
+}
+function doEditRow() {
+  var p = cur, items = flatRows(p), n = ival("edRow");
+  if (n === null || n < 1 || n > items.length) { finishEdit("Rows go from 1 to " + items.length + "."); return; }
+  var txt = $("edText").value.trim().slice(0, 800), sv = $("edSts").value.trim(), s = null;
+  if (sv !== "") { s = parseInt(sv, 10); if (isNaN(s) || s < 0 || s > 2000) { finishEdit("The stitch count must be 0 to 2000, or empty."); return; } }
+  if (!txt) { finishEdit("The row needs some instructions."); return; }
+  items[n - 1].r[0] = textIdx(p, txt); items[n - 1].r[1] = s;
+  if (s === null) items[n - 1].r[2] = null;
+  finishEdit(applyItems(p, items), "Saved row " + n + ".");
+}
+function shInfo() {
+  if (!cur) return;
+  var items = flatRows(cur), a = ival("shFrom"), b = ival("shTo"), k = ival("shBy"), el = $("shInfo");
+  var e = rangeErr(items, a, b, false);
+  if (!e && (k === null || k === 0 || k < -200 || k > 200)) e = "Type how many stitches to add, like 7 or -2.";
+  if (e) { el.textContent = e; $("shGo").disabled = true; return; }
+  el.textContent = (k > 0 ? "Adds " : "Takes away ") + plural(Math.abs(k), "st") + " " + (k > 0 ? "to" : "from") + " the count on rows " + a + " to " + b + ". Rows with no count, and bind-off rows, are left alone.";
+  $("shGo").disabled = false;
+}
+function doShift() {
+  var p = cur, items = flatRows(p), a = ival("shFrom"), b = ival("shTo"), k = ival("shBy"), e = rangeErr(items, a, b, false);
+  if (e || k === null || k === 0) { finishEdit(e || "Type how many stitches to add."); return; }
+  for (var i = a - 1; i < b; i++) shiftS(items[i].r, k);
+  finishEdit(applyItems(p, items), "Changed the counts on rows " + a + " to " + b + ".");
+}
+function doWidth() {
+  var p = cur, items = flatRows(p), a = ival("rpFrom"), b = ival("rpTo"), now = parseFloat($("wNow").value), want = parseFloat($("wWant").value), e = rangeErr(items, a, b, true);
+  if (e) { $("rpInfo").textContent = e; return; }
+  if (!(now > 0) || !(want > 0)) { $("rpInfo").textContent = "Type how wide it is now and how wide you want it, in cm."; return; }
+  var net = netOf(items, a, b), n = Math.min(p.progress.idx, p.rows.length - 1), have = calc(p)[n];
+  if (have === null || have === 0) have = items[b - 1].r[1];
+  if (!have) { $("rpInfo").textContent = "These rows have no stitch count to work from."; return; }
+  var need = Math.round(have * want / now), extra = need - have;
+  if (extra <= 0) { $("rpInfo").textContent = "At " + have + " sts you are " + now + " cm wide, so " + want + " cm needs about " + need + " sts. You already have enough."; return; }
+  if (net <= 0) { $("rpInfo").textContent = "You need about " + need + " sts (" + extra + " more), but these rows do not add stitches. Pick a block that includes an increase."; return; }
+  var times = Math.ceil(extra / net);
+  $("rpTimes").value = times; repInfo();
+  $("rpInfo").textContent = "At " + have + " sts you are " + now + " cm wide, so " + want + " cm needs about " + need + " sts, " + extra + " more. Set to " + plural(times, "repeat") + ". " + $("rpInfo").textContent;
+}
+["rpFrom", "rpTo", "rpTimes"].forEach(function (id) { $(id).addEventListener("input", repInfo); });
+["rmFrom", "rmTo"].forEach(function (id) { $(id).addEventListener("input", rmInfo); });
+["shFrom", "shTo", "shBy"].forEach(function (id) { $(id).addEventListener("input", shInfo); });
+$("edRow").addEventListener("input", loadRow);
+$("rpPart").addEventListener("change", function () { fillBlock(true); });
+$("rpFirst").addEventListener("click", function () { fillBlock(false); });
+$("rpLast").addEventListener("click", function () { fillBlock(true); });
+$("rpGo").addEventListener("click", doRepeat);
+$("rmGo").addEventListener("click", doRemove);
+$("edGo").addEventListener("click", doEditRow);
+$("shGo").addEventListener("click", doShift);
+$("wCalc").addEventListener("click", doWidth);
+$("edUndo").addEventListener("click", function () {
+  var p = cur; if (!p || !p.undo) return;
+  var s = JSON.parse(p.undo);
+  p.data = s.data; p.progress = s.progress; p.undo = null;
+  expand(p); render(); saveSoon(); editInit();
+  $("edMsg").textContent = "Undone.";
+});
 
 /* ---------- start ---------- */
 function loadList() {
