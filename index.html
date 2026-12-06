@@ -237,7 +237,8 @@ select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; bor
     <h2>Repeat rows</h2>
     <p class="hint">Copies a block of rows and adds the copies right after it. Good for making a scarf wider or longer.</p>
     <div class="goto"><label for="rpPart">Part</label><select id="rpPart"></select></div>
-    <div class="row sp"><button class="btn2" id="rpFirst" type="button">First 6 rows of part</button><button class="btn2" id="rpLast" type="button">Last 6 rows of part</button></div>
+    <div class="goto"><label for="rpSize">Block is</label><input id="rpSize" type="number" inputmode="numeric" min="1" max="60" value="6"><span class="lab">rows (the gap between increases)</span></div>
+    <div class="row sp"><button class="btn2" id="rpFirst" type="button">Start at first inc/dec row</button><button class="btn2" id="rpLast" type="button">Start at last inc/dec row</button></div>
     <div class="goto"><label for="rpFrom">Rows</label><input id="rpFrom" type="number" inputmode="numeric" min="1"><label for="rpTo">to</label><input id="rpTo" type="number" inputmode="numeric" min="1"></div>
     <div class="goto"><label for="rpTimes">Repeat</label><input id="rpTimes" type="number" inputmode="numeric" min="1" max="500" value="1"><span class="lab">more times</span></div>
     <div class="goto"><label for="wNow">Width now</label><input id="wNow" type="number" step="any" inputmode="decimal" min="1"><label for="wWant">want</label><input id="wWant" type="number" step="any" inputmode="decimal" min="1"><span class="lab">cm</span></div>
@@ -762,10 +763,16 @@ function finishEdit(err, ok) {
   $("edMsg").textContent = err || (ok + " The project now has " + cur.rows.length + " rows.");
 }
 
-function fillBlock(last) {
-  var p = cur, si = parseInt($("rpPart").value, 10), n = p.data.sections[si].rows.length, start = p.starts[si] + 1, size = Math.min(6, n);
-  var from = last ? start + n - size : start;
-  $("rpFrom").value = from; $("rpTo").value = from + size - 1;
+var rpMode = "last";
+function fillBlock(mode) {
+  if (mode) rpMode = mode;
+  var p = cur, si = parseInt($("rpPart").value, 10), rows = p.data.sections[si].rows, n = rows.length, base = p.starts[si] + 1;
+  var from = rpMode === "first" ? 0 : n - 1, i;
+  for (i = 0; i < n; i++) { var j = rpMode === "first" ? i : n - 1 - i; if (rows[j][2]) { from = j; break; } }
+  var want = ival("rpSize"); if (want === null || want < 1) want = 6;
+  var size = Math.max(1, Math.min(want, n - from));
+  if (from + size > n) from = n - size;
+  $("rpFrom").value = base + from; $("rpTo").value = base + from + size - 1;
   repInfo();
 }
 function editInit() {
@@ -783,7 +790,7 @@ function editInit() {
   $("edRow").value = n + 1;
   $("shBy").value = ""; $("shFrom").value = 1; $("shTo").value = p.rows.length;
   $("edUndo").hidden = !p.undo;
-  fillBlock(true); loadRow(); rmInfo(); shInfo();
+  fillBlock("last"); loadRow(); rmInfo(); shInfo();
 }
 
 function repInfo() {
@@ -878,9 +885,10 @@ function doWidth() {
 ["rmFrom", "rmTo"].forEach(function (id) { $(id).addEventListener("input", rmInfo); });
 ["shFrom", "shTo", "shBy"].forEach(function (id) { $(id).addEventListener("input", shInfo); });
 $("edRow").addEventListener("input", loadRow);
-$("rpPart").addEventListener("change", function () { fillBlock(true); });
-$("rpFirst").addEventListener("click", function () { fillBlock(false); });
-$("rpLast").addEventListener("click", function () { fillBlock(true); });
+$("rpPart").addEventListener("change", function () { fillBlock("last"); });
+$("rpSize").addEventListener("input", function () { fillBlock(); });
+$("rpFirst").addEventListener("click", function () { fillBlock("first"); });
+$("rpLast").addEventListener("click", function () { fillBlock("last"); });
 $("rpGo").addEventListener("click", doRepeat);
 $("rmGo").addEventListener("click", doRemove);
 $("edGo").addEventListener("click", doEditRow);
