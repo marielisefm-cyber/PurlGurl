@@ -924,13 +924,21 @@ function blockCopies(si, shapeRow, plainRow, n, net, t) {
 }
 function wizPlan(N, M) {
   var base = wizBase(); if (base.err) return base;
-  var items = base.items, ia = base.ia, plain = plainAfter(items, ia);
+  var items = base.items, ia = base.ia, plain = plainAfter(items, ia), k;
   if (!plain) return { err: "I could not find a plain row after the last increase to repeat.", base: base };
   var prev = ia > 0 ? items[ia - 1].r[1] : null, cur1 = items[ia].r[1];
   var net = cur1 !== null && prev !== null ? cur1 - prev : 1;
   if (net <= 0) return { err: "I could not work out how many stitches each increase adds.", base: base };
   var t = Math.ceil(base.extra / net);
-  return { items: items, ia: ia, ie: base.ie, incSi: base.incSi, decSi: base.decSi, N: N, M: M, net: net, t: t, have: base.have, need: base.have + t * net, plain: plain };
+  var da = -1, last = -1, first = -1;
+  for (k = 0; k < items.length; k++) if (items[k].si === base.decSi) { if (first < 0) first = k; last = k; if (da < 0 && items[k].r[2] === "dec") da = k; }
+  var plainD = da >= 0 ? plainAfter(items, da) : null, prevD = da > 0 ? items[da - 1].r[1] : null, endS = items[last].r[1];
+  if (!plainD || prevD === null || endS === null) return { err: "I could not find the decreases to match.", base: base };
+  var D = prevD + t * net - endS;
+  if (D < 1) return { err: "The decreases do not line up with the increases. Try More tools.", base: base };
+  var decNew = M * D + ((M * D) % 2), decOld = last - da + 1, incNew = N * t + ((N * t) % 2);
+  return { items: items, ia: ia, ie: base.ie, incSi: base.incSi, decSi: base.decSi, N: N, M: M, net: net, t: t, have: base.have, need: base.have + t * net, plain: plain,
+           da: da, last: last, plainD: plainD, endS: endS, D: D, decNew: decNew, decOld: decOld, incNew: incNew };
 }
 function wizInfo() {
   if (!cur) return;
@@ -939,29 +947,27 @@ function wizInfo() {
   $("wdNeed").textContent = "You have " + base.have + " stitches across now. To be " + base.want + u + " wide you need about " + base.need + ", which is " + base.extra + " more.";
   var pl = wizPlan(wizN(), wizM());
   if (pl.err) { $("wdInfo").textContent = pl.err; $("wdGo").disabled = true; return; }
-  var td = pl.t * pl.net, ri = pl.N * pl.t, rd = pl.M * pl.t;
-  var m = "Adds " + plural(ri, "row") + " to the increases and " + plural(rd, "row") + " to the decreases. The hood gets " + plural(td, "st") + " wider too.";
-  if (ri % 2 || rd % 2) m += " An odd number of new rows swaps right side and wrong side for the rows after them.";
+  var m = "Increases: " + plural(pl.t, "more increase") + ", one every " + pl.N + " rows (" + plural(pl.incNew, "new row") + "). Decreases: all " + pl.D + " decreases, one every " + pl.M + " rows (" + plural(pl.decNew, "row") + " instead of " + pl.decOld + "). The hood gets " + plural(pl.t * pl.net, "st") + " wider too.";
+  if (pl.N * pl.t % 2 || pl.M * pl.D % 2) m += " I add one plain row so right side and wrong side still line up.";
   $("wdInfo").textContent = m; $("wdGo").disabled = false;
 }
 function doWider() {
   var p = cur, pl = wizPlan(wizN(), wizM());
   if (pl.err) { finishEdit(pl.err); return; }
-  var items = pl.items, ie = pl.ie, i;
-  var c1 = blockCopies(pl.incSi, items[pl.ia].r, pl.plain.r, pl.N, pl.net, pl.t), after = items.slice(ie + 1);
-  after.forEach(function (it) { shiftS(it.r, pl.t * pl.net); });
-  var items1 = items.slice(0, ie + 1).concat(c1, after);
-  var da = -1, d2 = -1, last = -1;
-  for (i = 0; i < items1.length; i++) if (items1[i].si === pl.decSi) { last = i; if (items1[i].r[2] === "dec") { if (da < 0) da = i; else if (d2 < 0) d2 = i; } }
-  var plainD = da >= 0 ? plainAfter(items1, da) : null, prevS = da > 0 ? items1[da - 1].r[1] : null;
-  if (!plainD || prevS === null) { finishEdit("I could not find a matching spot in the decreases."); return; }
-  var netD = items1[da].r[1] - prevS;
-  if (netD >= 0) { finishEdit("The decreases do not line up with the increases. Try More tools."); return; }
-  var td = Math.ceil(pl.t * pl.net / -netD), at = d2 >= 0 ? d2 : last + 1;
-  var c2 = blockCopies(pl.decSi, items1[da].r, plainD.r, pl.M, netD, td), after2 = items1.slice(at);
-  after2.forEach(function (it) { shiftS(it.r, td * netD); });
-  var items2 = items1.slice(0, at).concat(c2, after2);
-  finishEdit(applyItems(p, items2), "Done. The scarf now goes up to " + pl.need + " sts. Added " + plural(c1.length, "row") + " to the increases and " + plural(c2.length, "row") + " to the decreases.");
+  var items = pl.items, shift = pl.t * pl.net, i;
+  var c1 = blockCopies(pl.incSi, items[pl.ia].r, pl.plain.r, pl.N, pl.net, pl.t);
+  if (c1.length % 2) { var x = pl.plain.r.slice(); shiftS(x, shift); c1.push({ si: pl.incSi, r: x, old: null }); }
+  var mid = items.slice(pl.ie + 1, pl.last + 1), tail = items.slice(pl.last + 1);
+  var prevS = items[pl.da - 1].r[1] + (pl.da - 1 > pl.ie ? shift : 0), decRow = items[pl.da].r.slice(), plainRow = pl.plainD.r.slice();
+  mid.forEach(function (it) { shiftS(it.r, shift); });
+  var da = pl.da - (pl.ie + 1), head = mid.slice(0, da), dec = [];
+  for (i = 1; i <= pl.D; i++) {
+    var d1 = decRow.slice(); d1[1] = prevS - i; dec.push({ si: pl.decSi, r: d1, old: null });
+    for (var k = 1; k < pl.M; k++) { var q = plainRow.slice(); q[1] = prevS - i; dec.push({ si: pl.decSi, r: q, old: null }); }
+  }
+  if (dec.length % 2) { var e = plainRow.slice(); e[1] = pl.endS; dec.push({ si: pl.decSi, r: e, old: null }); }
+  var all = items.slice(0, pl.ie + 1).concat(c1, head, dec, tail);
+  finishEdit(applyItems(p, all), "Done. The scarf now goes up to " + pl.need + " sts. Increases: " + plural(c1.length, "new row") + ". Decreases: " + plural(dec.length, "row") + " instead of " + pl.decOld + ".");
 }
 function rmInfo() {
   if (!cur) return;
