@@ -2,7 +2,7 @@
 @font-face { font-family: "Fredoka"; font-weight: 700 900; font-display: swap; src: url(fredoka-700.woff2) format("woff2"); }
 :root, :root:root {
   --bg: #f7e1ea; --surface: #fffafc; --ink: #3f1521; --muted: #7a4a5b; --line: #e9bfd0;
-  --accent: #3e4827; --accent-ink: #fffafc; --inc: #4f6128; --dec: #a02c50; --warn: #8a4b00;
+  --accent: #741b38; --accent-ink: #fffafc; --inc: #4f6128; --dec: #a02c50; --warn: #8a4b00;
   --pink: #e9adca; --rasp: #b95f7d; --pear: #919150; --wine: #3f1521;
   --display: "Fredoka", ui-rounded, system-ui, sans-serif; --body: "Fredoka", ui-rounded, system-ui, sans-serif;
   color-scheme: light;
@@ -14,7 +14,7 @@ details { margin-bottom: 2px; }
 textarea { border-radius: 16px; }
 input[type=date] { font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .btn2 { border-width: 2px; }
-.btn2.primary, #done { box-shadow: 0 4px 0 #262d17; }
+.btn2.primary, #done { box-shadow: 0 4px 0 #4a0f22; }
 .actions { background: var(--surface); border-top: 2px solid var(--line); }
 .bar { height: 12px; background: #f3d3e0; } .bar i { background: linear-gradient(90deg, var(--rasp), var(--pear)); }
 .pill.ws { border-color: var(--rasp); color: var(--wine); background: var(--pink); }

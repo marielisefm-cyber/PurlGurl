@@ -1,4 +1,4 @@
-var V = "rowcounter-v4";
+var V = "rowcounter-v5";
 var ASSETS = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "cute.css", "extras.js", "fredoka-500.woff2", "fredoka-700.woff2", "pdf.min.js", "pdf.worker.min.js"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
