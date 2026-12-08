@@ -1,6 +1,6 @@
 {
-  "name": "Row Counter",
-  "short_name": "Row Counter",
+  "name": "PurlGurl",
+  "short_name": "PurlGurl",
   "description": "Knitting row counter. Your projects stay on your phone.",
   "start_url": "./index.html",
   "scope": "./",
