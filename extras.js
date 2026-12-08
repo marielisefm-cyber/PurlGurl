@@ -1,0 +1,440 @@
+"use strict";
+/* Extra features. Everything is saved on this phone, next to the existing projects. */
+var NAME = "Mari";
+var MASCOT = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M70 80q20 12 24-4" fill="none" stroke="#b95f7d" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="56" r="36" fill="#e9adca"/><g fill="none" stroke="#b95f7d" stroke-width="2.5" stroke-linecap="round"><path d="M18 40q28-18 58 0M15 52q10-9 20-11M64 82q14-9 18-24M22 77q22 18 40 8"/></g><path d="M48 21C34 4 22 16 30 24q8 5 18-3q10 8 18 3c8-8-4-20-18-3z" fill="#919150"/><circle cx="48" cy="21" r="5" fill="#3e4827"/><g fill="none" stroke="#3f1521" stroke-width="3" stroke-linecap="round"><path d="M31 56q5-6 10 0M55 56q5-6 10 0M42 66q6 6 12 0"/></g><g fill="#b95f7d" opacity=".55"><circle cx="29" cy="66" r="5"/><circle cx="67" cy="66" r="5"/></g></svg>';
+var STATUS = ["Not started", "In progress", "On hold", "Done", "Frogged"];
+var YARN = ["#e9adca", "#b95f7d", "#3f1521", "#3e4827", "#919150", "#fffafc"];
+
+function h(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === "on") Object.keys(attrs.on).forEach(function (ev) { e.addEventListener(ev, attrs.on[ev]); });
+    else if (k === "text") e.textContent = attrs.text;
+    else e.setAttribute(k, attrs[k]);
+  });
+  [].concat(kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+  return e;
+}
+function btn(label, fn, cls) { return h("button", { type: "button", "class": "btn2" + (cls ? " " + cls : ""), text: label, on: { click: fn } }); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function dayKey(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function daysAgo(n) { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return dayKey(d); }
+function dur(ms) { var m = Math.round(ms / 60000); return m < 60 ? m + "m" : Math.floor(m / 60) + "h " + (m % 60) + "m"; }
+function X(p) {
+  var x = p.x || (p.x = {});
+  x.counters = x.counters || []; x.notes = x.notes || {}; x.photos = x.photos || []; x.ms = x.ms || 0;
+  return x;
+}
+function statusOf(p) { return X(p).status || (p.progress.idx >= p.data.sections.reduce(function (a, s) { return a + s.rows.length; }, 0) ? "Done" : p.progress.idx ? "In progress" : "Not started"); }
+
+/* ---------- activity log and yarn stash ---------- */
+var activity = { id: "__activity", days: {}, last: 0 }, stash = { id: "__stash", items: [] };
+var extrasReady = null;
+function loadExtras() {
+  if (!extrasReady) extrasReady = Promise.all([fileGet("__activity"), fileGet("__stash")]).then(function (r) { if (r[0]) activity = r[0]; if (r[1]) stash = r[1]; }, function () {});
+  return extrasReady;
+}
+/* Time counts the gaps between your taps, up to 5 minutes each. A gap over 15 minutes starts a new session. */
+function track(rows) {
+  var now = Date.now(), k = dayKey(new Date()), d = activity.days[k] || (activity.days[k] = { ms: 0, rows: 0, sessions: 0 });
+  var gap = now - (activity.last || 0);
+  if (gap > 15 * 60000) d.sessions++;
+  else { var add = Math.min(gap, 5 * 60000); d.ms += add; if (cur) X(cur).ms += add; }
+  d.rows = Math.max(0, d.rows + rows); activity.last = now;
+  loadExtras().then(function () { return filePut(activity); }).catch(function () { flashSaved(false); });
+  if (cur) saveSoon();
+}
+function totals(n) {
+  var t = { ms: 0, rows: 0, sessions: 0, list: [] };
+  for (var i = n - 1; i >= 0; i--) { var d = activity.days[daysAgo(i)] || { ms: 0, rows: 0, sessions: 0 }; t.ms += d.ms; t.rows += d.rows; t.sessions += d.sessions; t.list.push(d); }
+  return t;
+}
+function streak() {
+  var n = 0, i = activity.days[daysAgo(0)] ? 0 : 1;
+  while (activity.days[daysAgo(i)]) { n++; i++; }
+  return n;
+}
+["done", "back", "stPlus", "stMinus"].forEach(function (id) {
+  $(id).addEventListener("click", function () { if (cur) { if (!X(cur).status && id === "done") X(cur).status = cur.progress.idx >= cur.rows.length ? "Done" : "In progress"; track(id === "done" ? 1 : id === "back" ? -1 : 0); renderExtrasLive(); } });
+});
+
+/* ---------- home screen ---------- */
+var tab = "projects", recapDays = 7, thumbs = [];
+var home = $("home");
+var hero = h("div", { "class": "hero" });
+hero.innerHTML = MASCOT;
+hero.appendChild(h("div", {}, [h("h1", { text: "Hi " + NAME }), h("p", { text: "What are we knitting today?" })]));
+home.replaceChild(hero, home.querySelector(".top"));
+var tiles = h("div", { "class": "tiles" }), tabs = h("div", { "class": "tabs", role: "tablist" });
+var panes = { projects: h("div", { "class": "pane" }), yarn: h("div", { "class": "pane" }), recaps: h("div", { "class": "pane" }), calc: h("div", { "class": "pane" }) };
+Array.prototype.slice.call(home.children, 1).forEach(function (c) { panes.projects.appendChild(c); });
+[["projects", "Projects"], ["yarn", "Yarn"], ["recaps", "Recaps"], ["calc", "Calculator"]].forEach(function (t) {
+  tabs.appendChild(h("button", { type: "button", role: "tab", "data-t": t[0], text: t[1], on: { click: function () { tab = t[0]; paintHome(); } } }));
+});
+[tiles, tabs, panes.projects, panes.yarn, panes.recaps, panes.calc].forEach(function (e) { home.appendChild(e); });
+
+function paintHome() {
+  tiles.textContent = "";
+  var w = totals(7), s = streak();
+  [[s + (s === 1 ? " day" : " days"), "streak"], [dur(w.ms), "last 7 days"], [w.rows + " rows", "last 7 days"]].forEach(function (t) {
+    tiles.appendChild(h("div", { "class": "tile" }, [h("b", { text: t[0] }), h("span", { text: t[1] })]));
+  });
+  Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== tab; });
+  Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-selected", b.getAttribute("data-t") === tab); });
+  if (tab === "yarn") paintYarn();
+  if (tab === "recaps") paintRecaps();
+}
+var baseHome = renderHome;
+renderHome = function () {
+  baseHome();
+  thumbs.forEach(function (u) { URL.revokeObjectURL(u); }); thumbs = [];
+  Array.prototype.forEach.call($("plist").children, function (li, i) {
+    var p = projects[i], b = li.firstChild, x = X(p);
+    var total = p.data.sections.reduce(function (a, s) { return a + s.rows.length; }, 0), pct = Math.round(p.progress.idx / total * 100);
+    var ring = h("span", { "class": "ring", text: pct + "%" }); ring.style.setProperty("--p", pct);
+    var info = h("span", { "class": "pinfo" });
+    info.appendChild(b.querySelector(".nm")); info.appendChild(b.querySelector(".sub"));
+    var line = statusOf(p) + (x.ms >= 60000 ? " · " + dur(x.ms) : "") + (x.due && statusOf(p) !== "Done" ? " · " + dueText(x.due) : "");
+    info.appendChild(h("span", { "class": "sub", text: line }));
+    b.textContent = ""; b.appendChild(ring); b.appendChild(info);
+    if (x.photos.length) fileGet(x.photos[x.photos.length - 1]).then(function (r) {
+      if (!r) return; var u = URL.createObjectURL(r.blob); thumbs.push(u); b.appendChild(h("img", { "class": "thumb", src: u, alt: "" }));
+    });
+  });
+  loadExtras().then(paintHome);
+};
+function dueText(due) {
+  var n = Math.round((new Date(due + "T12:00") - new Date(daysAgo(0) + "T12:00")) / 86400000);
+  return n > 1 ? n + " days left" : n === 1 ? "due tomorrow" : n === 0 ? "due today" : (-n) + " days past";
+}
+
+/* ---------- yarn stash ---------- */
+function saveStash() { filePut(stash).then(function () { flashSaved(true); }, function () { flashSaved(false); }); paintYarn(); }
+function field(label, input) { return h("div", { "class": "goto" }, [h("label", {}, [label + " "]), input]); }
+function input(type, ph, label) { return h("input", { type: type, placeholder: ph || "", "aria-label": label || ph || type, maxlength: "80" }); }
+function paintYarn() {
+  var el = panes.yarn; el.textContent = "";
+  var total = stash.items.reduce(function (a, y) { return a + y.n; }, 0);
+  el.appendChild(h("p", { "class": "hint", text: total + (total === 1 ? " skein" : " skeins") + " in your stash" }));
+  stash.items.forEach(function (y) {
+    var dot = h("span", { "class": "dot" }); dot.style.background = y.hex;
+    el.appendChild(h("div", { "class": "card item", style: "flex-direction:row" }, [dot,
+      h("span", { "class": "pinfo" }, [h("b", { text: y.name }), h("span", { "class": "hint", text: [y.color, y.weight, y.n + (y.n === 1 ? " skein" : " skeins")].filter(Boolean).join(" · ") })]),
+      btn("−", function () { y.n = Math.max(0, y.n - 1); saveStash(); }),
+      btn("+", function () { y.n++; saveStash(); }),
+      btn("×", function () { if (confirm("Remove " + y.name + "?")) { stash.items.splice(stash.items.indexOf(y), 1); saveStash(); } }, "danger")]));
+  });
+  var name = input("text", "Brand and yarn"), color = input("text", "Color name"), weight = input("text", "Weight (DK, worsted)"), n = input("number", "Skeins"), hex = h("input", { type: "color", value: "#e9adca", "aria-label": "Swatch color" });
+  el.appendChild(h("div", { "class": "card" }, [h("h2", { text: "Add yarn" }), name, color, weight, h("div", { "class": "row" }, [n, hex]),
+    btn("Add to stash", function () {
+      if (!name.value.trim()) { name.focus(); return; }
+      stash.items.push({ id: uid(), name: name.value.trim(), color: color.value.trim(), weight: weight.value.trim(), n: Math.max(0, parseInt(n.value, 10) || 1), hex: hex.value }); saveStash();
+    }, "primary")]));
+}
+
+/* ---------- recaps ---------- */
+function paintRecaps() {
+  var el = panes.recaps; el.textContent = "";
+  var t = totals(recapDays), max = Math.max.apply(null, t.list.map(function (d) { return d.ms; }).concat(1));
+  el.appendChild(h("div", { "class": "row" }, [[7, "Week"], [30, "Month"], [365, "Year"]].map(function (r) {
+    var b = btn(r[1], function () { recapDays = r[0]; paintRecaps(); }); b.setAttribute("aria-pressed", recapDays === r[0]); return b;
+  })));
+  var bars = h("div", { "class": "bars", "aria-label": "Time knitted per day" });
+  var list = t.list;
+  if (recapDays === 365) { list = []; for (var i = 0; i < 365; i += 7) list.push({ ms: t.list.slice(i, i + 7).reduce(function (a, d) { return a + d.ms; }, 0) }); max = Math.max.apply(null, list.map(function (d) { return d.ms; }).concat(1)); }
+  list.forEach(function (d) { var b = h("i"); b.style.height = Math.round(d.ms / max * 100) + "%"; bars.appendChild(b); });
+  var knit = t.list.filter(function (d) { return d.ms || d.rows || d.sessions; }).length;
+  el.appendChild(h("div", { "class": "card" }, [h("h2", { text: "Last " + recapDays + " days" }),
+    h("div", { "class": "tiles" }, [[dur(t.ms), "knitting"], [String(t.rows), "rows"], [String(knit), knit === 1 ? "day knitted" : "days knitted"]].map(function (a) { return h("div", { "class": "tile" }, [h("b", { text: a[0] }), h("span", { text: a[1] })]); })),
+    bars, h("p", { "class": "hint", text: t.sessions + (t.sessions === 1 ? " session · " : " sessions · ") + streak() + " day streak. Tracking starts with this update." })]));
+}
+
+/* ---------- increase / decrease calculator ---------- */
+function spread(sts, change, inc) {
+  if (!(sts > 0) || !(change > 0)) return "Type both numbers.";
+  if (!inc && change * 2 > sts) return "That is too many decreases for one row.";
+  if (inc && change > sts) return "That is too many increases for one row.";
+  var base = Math.floor(sts / change), extra = sts % change, parts = [];
+  var seg = function (len) { var k = inc ? len : len - 2; return (k ? "k" + k + ", " : "") + (inc ? "m1" : "k2tog"); };
+  if (extra) parts.push("[" + seg(base + 1) + "] " + extra + " times");
+  if (change - extra) parts.push("[" + seg(base) + "] " + (change - extra) + " times");
+  return parts.join(", then ") + ". You end with " + (inc ? sts + change : sts - change) + " sts.";
+}
+(function () {
+  var s = input("number", "Stitches now"), c = input("number", "How many to add or remove"), out = h("p", { "class": "instr", role: "status" });
+  var go = function (inc) { out.textContent = spread(parseInt(s.value, 10), parseInt(c.value, 10), inc); };
+  s.style.width = c.style.width = "100%";
+  panes.calc.appendChild(h("div", { "class": "card" }, [h("h2", { text: "Space them evenly" }), s, c,
+    h("div", { "class": "row" }, [btn("Increase", function () { go(true); }, "primary"), btn("Decrease", function () { go(false); }, "primary")]), out]));
+})();
+
+/* ---------- project screen ---------- */
+var proj = $("proj"), jump = $("jump");
+var reminder = h("p", { "class": "reminder", hidden: "" });
+$("instr").parentNode.insertBefore(reminder, $("note"));
+function section(title) { var body = h("div"), d = h("details", {}, [h("summary", { text: title }), body]); proj.insertBefore(d, jump); return body; }
+var noteBox = section("Row notes and reminders");
+var counterBox = section("Extra counters");
+var photoBox = section("Project photos");
+var planBox = section("Status and finish-by date");
+var openBox = h("div", { "class": "row" }, [btn("Pattern + counter", openPattern, "primary"), btn("Color chart", openChart)]);
+proj.insertBefore(openBox, proj.querySelector(".card"));
+var photoUrls = [];
+noteBox.parentNode.addEventListener("toggle", function () { if (cur && noteBox.parentNode.open) paintNotes(); });
+
+function renderExtrasLive() {
+  if (!cur) return;
+  var x = X(cur), n = cur.progress.idx + 1, t = x.notes[n];
+  reminder.hidden = !t; reminder.textContent = t ? "Reminder: " + t : "";
+  paintFloat();
+}
+function paintNotes() {
+  var x = X(cur); noteBox.textContent = "";
+  var row = input("number", "Row"), text = h("textarea", { rows: "2", maxlength: "300", "aria-label": "Note", placeholder: "Try it on here" });
+  row.value = Math.min(cur.progress.idx + 1, cur.rows.length);
+  noteBox.appendChild(field("Row", row)); noteBox.appendChild(text);
+  noteBox.appendChild(h("div", { "class": "row sp" }, [btn("Save note", function () {
+    var n = parseInt(row.value, 10); if (!(n >= 1 && n <= cur.rows.length)) return;
+    if (text.value.trim()) x.notes[n] = text.value.trim(); else delete x.notes[n];
+    saveSoon(); paintNotes(); renderExtrasLive();
+  }, "primary")]));
+  Object.keys(x.notes).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+    noteBox.appendChild(h("div", { "class": "item sp" }, [h("span", { "class": "pinfo", text: "Row " + n + ": " + x.notes[n] }), btn("×", function () { delete x.notes[n]; saveSoon(); paintNotes(); renderExtrasLive(); }, "danger")]));
+  });
+}
+function paintCounters() {
+  var x = X(cur), grid = h("div", { "class": "counters" }); counterBox.textContent = "";
+  var change = function (c, v) { c.v = Math.max(0, v); track(0); paintCounters(); };
+  x.counters.forEach(function (c) {
+    var nm = h("input", { type: "text", value: c.name, maxlength: "30", "aria-label": "Counter name", on: { change: function () { c.name = nm.value; saveSoon(); } } });
+    grid.appendChild(h("div", { "class": "counter" }, [nm, h("b", { text: String(c.v) }),
+      h("div", { "class": "row", style: "justify-content:center" }, [btn("−", function () { change(c, c.v - 1); }), btn("+", function () { change(c, c.v + 1); }, "primary")]),
+      h("div", { "class": "row", style: "justify-content:center;margin-top:8px" }, [btn("Reset", function () { change(c, 0); }), btn("×", function () { if (confirm("Remove this counter?")) { x.counters.splice(x.counters.indexOf(c), 1); saveSoon(); paintCounters(); } }, "danger")])]));
+  });
+  counterBox.appendChild(grid);
+  counterBox.appendChild(h("div", { "class": "row sp" }, [btn("Add a counter", function () { x.counters.push({ name: "Counter " + (x.counters.length + 1), v: 0 }); saveSoon(); paintCounters(); }, "primary")]));
+}
+function shrink(file) {
+  return new Promise(function (res) {
+    var u = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = h("canvas"); c.width = im.width * k; c.height = im.height * k;
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob(function (b) { res(b || file); }, "image/jpeg", 0.85);
+    };
+    im.onerror = function () { URL.revokeObjectURL(u); res(null); };
+    im.src = u;
+  });
+}
+function paintPhotos() {
+  var p = cur, x = X(p), grid = h("div", { "class": "photos" }); photoBox.textContent = "";
+  photoUrls.forEach(function (u) { URL.revokeObjectURL(u); }); photoUrls = [];
+  x.photos.forEach(function (id) {
+    var fig = h("figure"); grid.appendChild(fig);
+    fileGet(id).then(function (r) {
+      if (!r) return; var u = URL.createObjectURL(r.blob); photoUrls.push(u);
+      fig.appendChild(h("img", { src: u, alt: "Progress photo" }));
+      fig.appendChild(h("button", { type: "button", "aria-label": "Delete photo", text: "×", on: { click: function () {
+        if (!confirm("Delete this photo?")) return;
+        x.photos.splice(x.photos.indexOf(id), 1); fileDelete(id); saveSoon(); paintPhotos();
+      } } }));
+    });
+  });
+  var pick = h("input", { type: "file", accept: "image/*", on: { change: function () {
+    var f = pick.files[0]; if (!f) return;
+    shrink(f).then(function (blob) {
+      if (!blob) return; var id = p.id + ":photo:" + uid();
+      filePut({ id: id, blob: blob }).then(function () { X(p).photos.push(id); return dbPut(p); }).then(function () { if (cur === p) paintPhotos(); flashSaved(true); }, function () { flashSaved(false); });
+    });
+  } } });
+  photoBox.appendChild(grid);
+  photoBox.appendChild(h("div", { "class": "row sp" }, [h("label", { "class": "btn2 primary" }, ["Add a photo", pick])]));
+  photoBox.appendChild(h("p", { "class": "hint", text: "Photos stay on this phone and are not part of the text backup." }));
+}
+function paintPlan() {
+  var p = cur, x = X(p); planBox.textContent = "";
+  var sel = h("select", { "aria-label": "Status", on: { change: function () { x.status = sel.value; saveSoon(); } } }, STATUS.map(function (s) { return h("option", { value: s, text: s }); }));
+  sel.value = statusOf(p);
+  var left = h("span", { "class": "hint", text: x.due ? dueText(x.due) : "" });
+  var due = h("input", { type: "date", "aria-label": "Finish by", on: { change: function () { x.due = due.value || undefined; left.textContent = x.due ? dueText(x.due) : ""; saveSoon(); } } });
+  due.value = x.due || "";
+  planBox.appendChild(field("Status", sel)); planBox.appendChild(field("Finish by", due)); planBox.appendChild(left);
+  planBox.appendChild(h("p", { "class": "hint", text: "Time on this project: " + dur(x.ms) }));
+}
+
+/* ---------- full-screen sheets ---------- */
+var sheet = null, floatEl = null, pdfTask = null;
+function closeSheet() { if (sheet) sheet.remove(); sheet = floatEl = null; if (pdfTask) { pdfTask.destroy(); pdfTask = null; } document.body.style.overflow = ""; }
+function openSheet(title) {
+  closeSheet();
+  var scroll = h("div", { "class": "scroll" });
+  sheet = h("div", { "class": "sheet", role: "dialog", "aria-label": title }, [h("div", { "class": "head" }, [h("b", { text: title }), btn("Close", closeSheet)]), scroll]);
+  document.body.appendChild(sheet); document.body.style.overflow = "hidden";
+  return scroll;
+}
+function paintFloat() {
+  if (!floatEl || !cur) return;
+  var i = cur.progress.idx, r = cur.rows[i];
+  floatEl.textContent = "";
+  floatEl.appendChild(h("p", {}, [h("b", { text: r ? "Row " + (i + 1) + " · " + r.side + " " : "All rows worked " }), r ? r.t : "", X(cur).notes[i + 1] ? " (Reminder: " + X(cur).notes[i + 1] + ")" : ""]));
+  floatEl.appendChild(h("div", { "class": "row" }, [btn("Back", function () { $("back").click(); }), btn("Row done", function () { $("done").click(); }, "primary")]));
+}
+function openPattern() {
+  var id = cur.id;
+  fileGet(id).then(function (rec) {
+    if (!cur || cur.id !== id) return;
+    var box = openSheet("Pattern");
+    floatEl = h("div", { "class": "float" }); sheet.appendChild(floatEl); paintFloat();
+    if (!rec || !rec.blob) { box.appendChild(h("p", { "class": "hint", text: "No pattern attached yet. Close this, open “Pattern file” and attach the PDF or a photo." })); return; }
+    if (!/pdf/i.test(rec.type + rec.name)) { var u = URL.createObjectURL(rec.blob); box.appendChild(h("img", { src: u, alt: "Pattern", on: { load: function () { URL.revokeObjectURL(u); } } })); return; }
+    var fail = function () { box.appendChild(h("p", { "class": "banner", text: "Could not show this PDF. Use “Open pattern” under Pattern file." })); };
+    loadScript("pdf.min.js").then(function () {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
+      return rec.blob.arrayBuffer();
+    }).then(function (buf) {
+      var task = pdfTask = pdfjsLib.getDocument({ data: buf, isEvalSupported: false });
+      return task.promise;
+    }).then(function (doc) {
+      var chain = Promise.resolve();
+      for (var n = 1; n <= Math.min(doc.numPages, 30); n++) (function (n) {
+        chain = chain.then(function () { return doc.getPage(n); }).then(function (page) {
+          var vp = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: 1200 / vp.width }), c = h("canvas");
+          c.width = v.width; c.height = v.height; box.appendChild(c);
+          return page.render({ canvasContext: c.getContext("2d"), viewport: v }).promise;
+        });
+      })(n);
+      return chain;
+    }).catch(function () { if (sheet && sheet.contains(box)) fail(); });
+  });
+}
+var scripts = {};
+function loadScript(src) {
+  return scripts[src] || (scripts[src] = new Promise(function (res, rej) { document.head.appendChild(h("script", { src: src, on: { load: res, error: function () { delete scripts[src]; rej(); } } })); }));
+}
+
+/* ---------- color chart ---------- */
+var paint = 1;
+function openChart() {
+  var p = cur, x = X(p), box = openSheet("Color chart"), c = x.chart;
+  if (!c) {
+    var w = input("number", "Stitches wide (up to 60)"), ht = input("number", "Rows tall (up to 80)");
+    w.style.width = ht.style.width = "100%";
+    box.appendChild(h("div", { "class": "card" }, [w, ht, btn("Make the chart", function () {
+      var a = parseInt(w.value, 10), b = parseInt(ht.value, 10); if (!(a >= 1 && a <= 60 && b >= 1 && b <= 80)) return;
+      x.chart = { w: a, h: b, cells: new Array(a * b + 1).join("0"), row: 1, edit: true, colors: YARN.slice(0, 5) }; x.chart.colors.unshift("#fffafc"); saveSoon(); openChart();
+    }, "primary")]));
+    return;
+  }
+  var colors = c.colors, grid = h("div", { "class": "grid" });
+  grid.style.gridTemplateColumns = "24px repeat(" + c.w + ", 22px)";
+  var status = h("b");
+  function draw() {
+    grid.textContent = "";
+    status.textContent = c.edit ? "Tap squares to color them" : "Chart row " + c.row + " of " + c.h;
+    for (var r = c.h; r >= 1; r--) {
+      grid.appendChild(h("span", { "class": "n", text: String(r) }));
+      for (var col = c.w; col >= 1; col--) (function (r, col) {
+        var i = (r - 1) * c.w + col - 1;
+        var cell = h("button", { type: "button", "aria-label": "Row " + r + " stitch " + col, on: { click: function () {
+          if (!c.edit) return;
+          c.cells = c.cells.slice(0, i) + paint + c.cells.slice(i + 1); cell.style.background = colors[paint]; saveSoon();
+        } } });
+        cell.style.background = colors[+c.cells[i]]; if (!c.edit && r === c.row) cell.className = "cur";
+        grid.appendChild(cell);
+      })(r, col);
+    }
+  }
+  var sw = h("div", { "class": "swatches" });
+  function swatches() {
+    sw.textContent = ""; sw.hidden = !c.edit;
+    colors.forEach(function (hex, i) { var b = h("button", { type: "button", "aria-label": "Color " + (i + 1), "aria-pressed": String(paint === i), on: { click: function () { paint = i; swatches(); } } }); b.style.background = hex; sw.appendChild(b); });
+  }
+  var move = function (d) { c.row = Math.max(1, Math.min(c.h, c.row + d)); track(0); draw(); var e = grid.querySelector(".cur"); if (e) e.scrollIntoView({ block: "center", inline: "nearest" }); };
+  var nav = h("div", { "class": "row" });
+  function controls() {
+    nav.textContent = "";
+    if (!c.edit) { nav.appendChild(btn("Back", function () { move(-1); })); nav.appendChild(btn("Chart row done", function () { move(1); }, "primary")); }
+    nav.appendChild(btn(c.edit ? "Start knitting it" : "Edit colors", function () { c.edit = !c.edit; saveSoon(); controls(); swatches(); draw(); }));
+    if (c.edit) nav.appendChild(btn("Delete chart", function () { if (confirm("Delete this chart?")) { delete x.chart; saveSoon(); closeSheet(); } }, "danger"));
+  }
+  box.appendChild(grid);
+  sheet.appendChild(h("div", { "class": "float" }, [status, sw, nav]));
+  controls(); swatches(); draw();
+}
+
+/* ---------- hook into the existing app ---------- */
+var baseOpen = openProject;
+openProject = function (id) {
+  closeSheet(); baseOpen(id);
+  if (!cur || cur.id !== id) return;
+  loadExtras(); paintNotes(); paintCounters(); paintPhotos(); paintPlan(); renderExtrasLive();
+};
+var baseRender = render;
+render = function () { baseRender(); renderExtrasLive(); };
+$("homeBtn").addEventListener("click", closeSheet);
+
+/* keep row notes on the right rows when the pattern is changed, and let Undo restore them */
+var baseApply = applyItems;
+applyItems = function (p, items) {
+  var old = JSON.stringify(X(p).notes), err = baseApply(p, items);
+  if (!err) {
+    var was = JSON.parse(old), now = {};
+    items.forEach(function (it, j) { if (it.old && was[it.old]) now[j + 1] = was[it.old]; });
+    var u = JSON.parse(p.undo); u.notes = was; p.undo = JSON.stringify(u);
+    p.x.notes = now; saveSoon(); paintNotes(); renderExtrasLive();
+  }
+  return err;
+};
+$("edUndo").addEventListener("click", function () {
+  var u = cur && cur.undo ? JSON.parse(cur.undo) : null;
+  if (u && u.notes) X(cur).notes = u.notes;
+  setTimeout(function () { if (cur) { paintNotes(); renderExtrasLive(); saveSoon(); } }, 0);
+}, true);
+
+/* deleting a project also deletes its photos */
+var baseDel = dbDel;
+dbDel = function (id) {
+  var p = projects.filter(function (q) { return q.id === id; })[0];
+  return Promise.all((p ? X(p).photos : []).map(fileDelete)).then(function () { return baseDel(id); });
+};
+
+/* backups carry the new details (not photos or pattern files) */
+var baseExport = toExport;
+toExport = function (p) {
+  var o = baseExport(p), x = JSON.parse(JSON.stringify(X(p))); delete x.photos; o.x = x; return o;
+};
+var baseParse = parseProject;
+parseProject = function (o) {
+  var p = baseParse(o), s = o.x, x = X(p);
+  if (s && typeof s === "object") {
+    if (Array.isArray(s.counters)) x.counters = s.counters.slice(0, 30).map(function (c) { return { name: String(c && c.name || "Counter").slice(0, 30), v: Math.max(0, parseInt(c && c.v, 10) || 0) }; });
+    Object.keys(s.notes || {}).forEach(function (k) { if (+k >= 1 && typeof s.notes[k] === "string") x.notes[+k] = s.notes[k].slice(0, 300); });
+    if (STATUS.indexOf(s.status) >= 0) x.status = s.status;
+    if (/^\d{4}-\d\d-\d\d$/.test(s.due)) x.due = s.due;
+    if (s.ms > 0) x.ms = +s.ms;
+    var c = s.chart;
+    if (c && c.w >= 1 && c.w <= 60 && c.h >= 1 && c.h <= 80 && typeof c.cells === "string" && c.cells.length === c.w * c.h && /^[0-5]*$/.test(c.cells))
+      x.chart = { w: c.w | 0, h: c.h | 0, cells: c.cells, row: Math.max(1, Math.min(c.h, c.row | 0)), edit: !!c.edit, colors: ["#fffafc"].concat(YARN.slice(0, 5)) };
+  }
+  return p;
+};
+/* the all-projects backup also carries the yarn stash and activity */
+$("bkAll").addEventListener("click", function () {
+  loadExtras().then(flush).then(function () { setTimeout(function () {
+    var o = JSON.parse($("bkText").value); o.stash = stash.items; o.activity = activity.days; $("bkText").value = JSON.stringify(o);
+  }, 0); });
+});
+var baseImport = importText;
+importText = function (text) {
+  try {
+    var o = JSON.parse(text);
+    if (o && o.format === "knit-backup") loadExtras().then(function () {
+      (Array.isArray(o.stash) ? o.stash : []).slice(0, 500).forEach(function (y) {
+        if (y && y.id && !stash.items.some(function (q) { return q.id === y.id; })) stash.items.push({ id: String(y.id), name: String(y.name || "Yarn").slice(0, 80), color: String(y.color || "").slice(0, 80), weight: String(y.weight || "").slice(0, 80), n: Math.max(0, y.n | 0), hex: /^#[0-9a-f]{6}$/i.test(y.hex) ? y.hex : "#e9adca" });
+      });
+      Object.keys(o.activity || {}).forEach(function (k) { var d = o.activity[k]; if (d && !activity.days[k]) activity.days[k] = { ms: +d.ms || 0, rows: +d.rows || 0, sessions: +d.sessions || 0 }; });
+      return Promise.all([filePut(stash), filePut(activity)]).then(paintHome);
+    });
+  } catch (e) {}
+  baseImport(text);
+};

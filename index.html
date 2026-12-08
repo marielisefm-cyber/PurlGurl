@@ -7,8 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Row Counter">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#edf0f3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#12181f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7e1ea">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -128,6 +127,7 @@ select.wheel { min-width: 190px; min-height: 48px; font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { button:active { transform: none; } .saved { transition: none; } }
 @media (max-width: 380px) { .big { font-size: 64px; } .instr { font-size: 18px; } }
 </style>
+<link rel="stylesheet" href="cute.css">
 </head>
 <body>
 <div class="saved" id="saved" aria-live="polite">Saved</div>
@@ -363,7 +363,7 @@ function tx(store, mode, fn) {
 function dbAll() { return tx("projects", "readonly", function (s) { return s.getAll(); }); }
 function dbPut(p) {
   return tx("projects", "readwrite", function (s) {
-    return s.put({ id: p.id, name: p.name, created: p.created, updated: Date.now(), data: p.data, progress: p.progress, undo: p.undo || null });
+    return s.put({ id: p.id, name: p.name, created: p.created, updated: Date.now(), data: p.data, progress: p.progress, undo: p.undo || null, x: p.x || null });
   });
 }
 function dbDel(id) { return tx("projects", "readwrite", function (s) { return s.delete(id); }).then(function () { return tx("files", "readwrite", function (s) { return s.delete(id); }); }); }
@@ -1084,5 +1084,6 @@ dbp.then(loadList).then(function () {
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
+<script src="extras.js"></script>
 </body>
 </html>
