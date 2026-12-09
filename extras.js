@@ -40,7 +40,7 @@ function track(rows) {
   var now = Date.now(), k = dayKey(new Date()), d = activity.days[k] || (activity.days[k] = { ms: 0, rows: 0, sessions: 0 });
   var gap = now - (activity.last || 0);
   if (gap > 15 * 60000) d.sessions++;
-  else { var add = Math.min(gap, 5 * 60000); d.ms += add; if (cur) X(cur).ms += add; }
+  else if (!(cur && X(cur).timerStart)) { var add = Math.min(gap, 5 * 60000); d.ms += add; if (cur) X(cur).ms += add; }
   d.rows = Math.max(0, d.rows + rows); activity.last = now;
   loadExtras().then(function () { return filePut(activity); }).catch(function () { flashSaved(false); });
   if (cur) saveSoon();
@@ -133,6 +133,7 @@ function dueText(due) {
 }
 
 /* ---------- yarn stash ---------- */
+function allocOf(id) { var n = 0; projects.forEach(function (p) { ((p.x && p.x.yarn) || []).forEach(function (a) { if (a.id === id) n += a.n; }); }); return n; }
 function saveStash() { filePut(stash).then(function () { flashSaved(true); }, function () { flashSaved(false); }); paintYarn(); }
 function field(label, input) { return h("div", { "class": "goto" }, [h("label", {}, [label + " "]), input]); }
 function input(type, ph, label) { return h("input", { type: type, placeholder: ph || "", "aria-label": label || ph || type, maxlength: "80" }); }
@@ -143,7 +144,7 @@ function paintYarn() {
   stash.items.forEach(function (y) {
     var dot = h("span", { "class": "dot" }); dot.style.background = y.hex;
     el.appendChild(h("div", { "class": "card item", style: "flex-direction:row" }, [dot,
-      h("span", { "class": "pinfo" }, [h("b", { text: y.name }), h("span", { "class": "hint", text: [y.color, y.weight, y.n + (y.n === 1 ? " skein" : " skeins")].filter(Boolean).join(" · ") })]),
+      h("span", { "class": "pinfo" }, [h("b", { text: y.name }), h("span", { "class": "hint", text: [y.color, y.weight, y.n + (y.n === 1 ? " skein" : " skeins")].concat(allocOf(y.id) ? [allocOf(y.id) + " in projects, " + Math.max(0, y.n - allocOf(y.id)) + " free"] : []).filter(Boolean).join(" · ") })]),
       btn("−", function () { y.n = Math.max(0, y.n - 1); saveStash(); }),
       btn("+", function () { y.n++; saveStash(); }),
       btn("×", function () { if (confirm("Remove " + y.name + "?")) { stash.items.splice(stash.items.indexOf(y), 1); saveStash(); } }, "danger")]));
@@ -154,6 +155,7 @@ function paintYarn() {
       if (!name.value.trim()) { name.focus(); return; }
       stash.items.push({ id: uid(), name: name.value.trim(), color: color.value.trim(), weight: weight.value.trim(), n: Math.max(0, parseInt(n.value, 10) || 1), hex: hex.value }); saveStash();
     }, "primary")]));
+  if (typeof paintTools === "function") paintTools(el);
 }
 
 /* ---------- recaps ---------- */
@@ -171,6 +173,7 @@ function paintRecaps() {
   el.appendChild(h("div", { "class": "card" }, [h("h2", { text: "Last " + recapDays + " days" }),
     h("div", { "class": "tiles" }, [[dur(t.ms), "knitting"], [String(t.rows), "rows"], [String(knit), knit === 1 ? "day knitted" : "days knitted"]].map(function (a) { return h("div", { "class": "tile" }, [h("b", { text: a[0] }), h("span", { text: a[1] })]); })),
     bars, h("p", { "class": "hint", text: t.sessions + (t.sessions === 1 ? " session · " : " sessions · ") + streak() + " day streak. Tracking starts with this update." })]));
+  if (typeof paintRecapExtras === "function") paintRecapExtras(el);
 }
 
 /* ---------- increase / decrease calculator ---------- */
@@ -397,7 +400,7 @@ function openChart() {
   var status = h("b");
   function draw() {
     grid.textContent = "";
-    status.textContent = c.edit ? "Tap squares to color them" : "Chart row " + c.row + " of " + c.h;
+    status.textContent = c.edit ? "Tap squares to color them" : c.sbs ? "Row " + c.row + " of " + c.h + " · stitch " + Math.min(c.w, (c.k || 0) + 1) + " of " + c.w : "Chart row " + c.row + " of " + c.h;
     for (var r = c.h; r >= 1; r--) {
       grid.appendChild(h("span", { "class": "n", text: String(r) }));
       for (var col = c.w; col >= 1; col--) (function (r, col) {
@@ -406,7 +409,7 @@ function openChart() {
           if (!c.edit) return;
           c.cells = c.cells.slice(0, i) + paint + c.cells.slice(i + 1); cell.style.background = colors[paint]; saveSoon();
         } } });
-        cell.style.background = colors[+c.cells[i]]; if (!c.edit && r === c.row) cell.className = "cur";
+        cell.style.background = colors[+c.cells[i]]; if (!c.edit && r === c.row) { cell.className = "cur"; if (c.sbs) { var si = sIdx(c, col, r); if (si <= (c.k || 0)) cell.style.opacity = ".4"; else if (si === (c.k || 0) + 1) cell.className = "cur cur2"; } }
         grid.appendChild(cell);
       })(r, col);
     }
@@ -416,11 +419,21 @@ function openChart() {
     sw.textContent = ""; sw.hidden = !c.edit;
     colors.forEach(function (hex, i) { var b = h("button", { type: "button", "aria-label": "Color " + (i + 1), "aria-pressed": String(paint === i), on: { click: function () { paint = i; swatches(); } } }); b.style.background = hex; sw.appendChild(b); });
   }
+  function sIdx(c, col, r) { return c.flat === false || r % 2 === 1 ? col : c.w - col + 1; }
+  var stitch = function (d) {
+    c.k = c.k || 0;
+    if (d > 0) { c.k++; if (c.k >= c.w) { c.k = 0; if (c.row < c.h) c.row++; } }
+    else if (c.k > 0) c.k--; else if (c.row > 1) { c.row--; c.k = c.w - 1; }
+    track(0); saveSoon(); draw(); var e = grid.querySelector(".cur2") || grid.querySelector(".cur"); if (e) e.scrollIntoView({ block: "center", inline: "center" });
+  };
   var move = function (d) { c.row = Math.max(1, Math.min(c.h, c.row + d)); track(0); draw(); var e = grid.querySelector(".cur"); if (e) e.scrollIntoView({ block: "center", inline: "nearest" }); };
   var nav = h("div", { "class": "row" });
   function controls() {
     nav.textContent = "";
-    if (!c.edit) { nav.appendChild(btn("Back", function () { move(-1); })); nav.appendChild(btn("Chart row done", function () { move(1); }, "primary")); }
+    if (!c.edit && c.sbs) { nav.appendChild(btn("Back", function () { stitch(-1); })); nav.appendChild(btn("Stitch done", function () { stitch(1); }, "primary")); }
+    else if (!c.edit) { c.k = 0; nav.appendChild(btn("Back", function () { move(-1); })); nav.appendChild(btn("Chart row done", function () { move(1); }, "primary")); }
+    if (!c.edit) { var sb = btn("Stitch by stitch", function () { c.sbs = !c.sbs; c.k = 0; saveSoon(); controls(); draw(); }); sb.setAttribute("aria-pressed", String(!!c.sbs)); nav.appendChild(sb); }
+    if (!c.edit && c.sbs) { var fl = btn("Back and forth", function () { c.flat = c.flat === false; c.k = 0; saveSoon(); controls(); draw(); }); fl.setAttribute("aria-pressed", String(c.flat !== false)); nav.appendChild(fl); }
     nav.appendChild(btn(c.edit ? "Start knitting it" : "Edit colors", function () { c.edit = !c.edit; saveSoon(); controls(); swatches(); draw(); }));
     if (c.edit) nav.appendChild(btn("Delete chart", function () { if (confirm("Delete this chart?")) { delete x.chart; saveSoon(); closeSheet(); } }, "danger"));
   }

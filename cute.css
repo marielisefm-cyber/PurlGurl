@@ -77,3 +77,6 @@ input[type=date] { font: inherit; font-size: 16px; padding: 10px; border: 1px so
 .progpic { text-align: center; } .progpic svg { width: 100%; max-width: 420px; height: auto; } .progpic .hint { font-size: 12px; margin-top: 2px; }
 #plist .pic { display: flex; align-items: center; justify-content: center; }
 #plist .pic svg.prog { width: 94%; height: auto; margin: 0; }
+.grid .cur2 { outline: 3px solid var(--wine); outline-offset: -2px; z-index: 1; }
+.btn2[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.float .row { flex-wrap: wrap; } .float .row .btn2 { padding: 8px 12px; min-height: 44px; }
