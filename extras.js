@@ -36,6 +36,7 @@ function loadExtras() {
 }
 /* Time counts the gaps between your taps, up to 5 minutes each. A gap over 15 minutes starts a new session. */
 function track(rows) {
+  if (cur) cur.updated = Date.now();
   var now = Date.now(), k = dayKey(new Date()), d = activity.days[k] || (activity.days[k] = { ms: 0, rows: 0, sessions: 0 });
   var gap = now - (activity.last || 0);
   if (gap > 15 * 60000) d.sessions++;
@@ -84,23 +85,46 @@ function paintHome() {
   if (tab === "yarn") paintYarn();
   if (tab === "recaps") paintRecaps();
 }
-var baseHome = renderHome;
+var baseHome = renderHome, cont = h("div");
+panes.projects.insertBefore(cont, $("plist"));
+function ago(t) {
+  var m = Math.round((Date.now() - (t || 0)) / 60000);
+  if (m < 2) return "just now"; if (m < 60) return m + " minutes ago";
+  var hr = Math.round(m / 60); if (hr < 24) return hr + (hr === 1 ? " hour ago" : " hours ago");
+  var d = Math.round(hr / 24); return d < 14 ? d + (d === 1 ? " day ago" : " days ago") : Math.round(d / 7) + " weeks ago";
+}
+function ringEl(pct) { var r = h("span", { "class": "ring", text: pct + "%" }); r.style.setProperty("--p", pct); return r; }
+function pInfo(p) {
+  var total = p.data.sections.reduce(function (a, s) { return a + s.rows.length; }, 0), idx = p.progress.idx;
+  if (!p.rows) expand(p);
+  var r = p.rows[Math.min(idx, total - 1)], done = idx >= total;
+  return { total: total, pct: Math.round(idx / total * 100), where: done ? "All rows worked" : "Row " + (idx + 1) + " of " + total + " · " + p.data.sections[r.si].name };
+}
 renderHome = function () {
   baseHome();
   thumbs.forEach(function (u) { URL.revokeObjectURL(u); }); thumbs = [];
+  var order = projects.slice();
   Array.prototype.forEach.call($("plist").children, function (li, i) {
-    var p = projects[i], b = li.firstChild, x = X(p);
-    var total = p.data.sections.reduce(function (a, s) { return a + s.rows.length; }, 0), pct = Math.round(p.progress.idx / total * 100);
-    var ring = h("span", { "class": "ring", text: pct + "%" }); ring.style.setProperty("--p", pct);
-    var info = h("span", { "class": "pinfo" });
-    info.appendChild(b.querySelector(".nm")); info.appendChild(b.querySelector(".sub"));
-    var line = statusOf(p) + (x.ms >= 60000 ? " · " + dur(x.ms) : "") + (x.due && statusOf(p) !== "Done" ? " · " + dueText(x.due) : "");
-    info.appendChild(h("span", { "class": "sub", text: line }));
-    b.textContent = ""; b.appendChild(ring); b.appendChild(info);
+    var p = order[i], b = li.firstChild, x = X(p), pi = pInfo(p), st = statusOf(p);
+    var pic = h("span", { "class": "pic" }), badge = h("span", { "class": "badge", text: st });
+    pic.innerHTML = MASCOT; pic.appendChild(badge); pic.appendChild(ringEl(pi.pct));
+    var sub = [ago(p.updated)]; if (x.due && st !== "Done") sub.push(dueText(x.due));
+    b.textContent = ""; b.className = "pcard";
+    b.appendChild(pic); b.appendChild(h("span", { "class": "nm", text: p.name }));
+    b.appendChild(h("span", { "class": "sub", text: pi.where })); b.appendChild(h("span", { "class": "sub", text: sub.join(" · ") }));
     if (x.photos.length) fileGet(x.photos[x.photos.length - 1]).then(function (r) {
-      if (!r) return; var u = URL.createObjectURL(r.blob); thumbs.push(u); b.appendChild(h("img", { "class": "thumb", src: u, alt: "" }));
+      if (!r) return; var u = URL.createObjectURL(r.blob); thumbs.push(u);
+      pic.insertBefore(h("img", { src: u, alt: "" }), pic.firstChild); var sv = pic.querySelector("svg"); if (sv) sv.remove();
     });
   });
+  cont.textContent = "";
+  var cur1 = projects.filter(function (p) { return statusOf(p) !== "Done" && statusOf(p) !== "Frogged" && statusOf(p) !== "On hold"; })[0] || projects[0];
+  if (cur1) {
+    var pi = pInfo(cur1);
+    cont.appendChild(h("div", { "class": "card cont" }, [
+      h("div", { "class": "item" }, [ringEl(pi.pct), h("span", { "class": "pinfo" }, [h("b", { text: cur1.name }), h("span", { "class": "sub", text: statusOf(cur1) + " · " + ago(cur1.updated) })])]),
+      h("button", { type: "button", "class": "bigbtn", on: { click: function () { openProject(cur1.id); } } }, [h("b", { text: "Continue knitting" }), h("span", { text: pi.where })])]));
+  }
   loadExtras().then(paintHome);
 };
 function dueText(due) {

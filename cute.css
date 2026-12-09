@@ -60,3 +60,16 @@ input[type=date] { font: inherit; font-size: 16px; padding: 10px; border: 1px so
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); }
 .swatches button[aria-pressed="true"] { border: 4px solid var(--wine); }
+
+#plist { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px; }
+#plist button.pcard { flex-direction: column !important; align-items: stretch; gap: 4px; padding: 8px 8px 12px; min-height: 0; }
+#plist .pic { position: relative; display: block; aspect-ratio: 1 / 1.05; border-radius: 16px; overflow: hidden; background: var(--pink); margin-bottom: 4px; }
+#plist .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#plist .pic svg { width: 70%; height: 70%; margin: 15%; }
+#plist .badge { position: absolute; left: 8px; bottom: 8px; background: var(--pear); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; }
+#plist .ring { position: absolute; right: 6px; bottom: 6px; width: 46px; height: 46px; font-size: 12px; background: radial-gradient(var(--surface) 58%, transparent 60%), conic-gradient(var(--rasp) calc(var(--p) * 1%), #f3d3e0 0); }
+#plist .nm { font-size: 17px; padding: 0 4px; }
+#plist .sub { padding: 0 4px; font-size: 12px; }
+.cont { gap: 14px; } .cont .ring { width: 56px; height: 56px; position: static; }
+.bigbtn { border: 0; border-radius: 99px; background: var(--accent); color: var(--accent-ink); padding: 14px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 4px 0 #4a0f22; font-family: inherit; }
+.bigbtn b { font-size: 21px; } .bigbtn span { font-size: 13px; opacity: .9; }
