@@ -73,3 +73,7 @@ input[type=date] { font: inherit; font-size: 16px; padding: 10px; border: 1px so
 .cont { gap: 14px; } .cont .ring { width: 56px; height: 56px; position: static; }
 .bigbtn { border: 0; border-radius: 99px; background: var(--accent); color: var(--accent-ink); padding: 14px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 4px 0 #4a0f22; font-family: inherit; }
 .bigbtn b { font-size: 21px; } .bigbtn span { font-size: 13px; opacity: .9; }
+
+.progpic { text-align: center; } .progpic svg { width: 100%; max-width: 420px; height: auto; } .progpic .hint { font-size: 12px; margin-top: 2px; }
+#plist .pic { display: flex; align-items: center; justify-content: center; }
+#plist .pic svg.prog { width: 94%; height: auto; margin: 0; }

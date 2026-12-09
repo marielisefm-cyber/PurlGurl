@@ -107,7 +107,7 @@ renderHome = function () {
   Array.prototype.forEach.call($("plist").children, function (li, i) {
     var p = order[i], b = li.firstChild, x = X(p), pi = pInfo(p), st = statusOf(p);
     var pic = h("span", { "class": "pic" }), badge = h("span", { "class": "badge", text: st });
-    pic.innerHTML = MASCOT; pic.appendChild(badge); pic.appendChild(ringEl(pi.pct));
+    pic.innerHTML = progressSvg(p); pic.appendChild(badge); pic.appendChild(ringEl(pi.pct));
     var sub = [ago(p.updated)]; if (x.due && st !== "Done") sub.push(dueText(x.due));
     b.textContent = ""; b.className = "pcard";
     b.appendChild(pic); b.appendChild(h("span", { "class": "nm", text: p.name }));
@@ -192,6 +192,35 @@ function spread(sts, change, inc) {
     h("div", { "class": "row" }, [btn("Increase", function () { go(true); }, "primary"), btn("Decrease", function () { go(false); }, "primary")]), out]));
 })();
 
+
+/* ---------- picture of the thing you are knitting, colored in as you go ---------- */
+var SHAPES = {
+  slipper: { name: "Slipper", w: 360, h: 150, d: "M20 42C20 28 40 28 62 32C88 37 112 36 130 28C140 22 148 14 158 18C222 24 300 40 334 82C348 100 344 120 322 122L30 126C20 126 18 118 18 108Z", rim: "M20 42C20 28 40 28 62 32C88 37 112 36 130 28" },
+  scarf: { name: "Scarf", w: 360, h: 150, d: "M16 52Q16 36 34 36L326 40Q344 40 344 58L344 94Q344 112 326 112L34 116Q16 116 16 100Z" },
+  hood: { name: "Hood", w: 360, h: 150, d: "M180 14C110 14 54 60 50 124L50 136L310 136L310 124C306 60 250 14 180 14Z" },
+  generic: { name: "Rectangle", w: 360, h: 150, d: "M16 30Q16 18 30 18L330 18Q344 18 344 30L344 120Q344 132 330 132L30 132Q16 132 16 120Z" }
+};
+function shapeOf(p) {
+  var s = X(p).shape; if (SHAPES[s]) return s;
+  var n = p.name || ""; return /slipper|sock|shoe/i.test(n) ? "slipper" : /hood/i.test(n) ? "hood" : /scarf/i.test(n) ? "scarf" : "generic";
+}
+function bandsOf(p) {
+  if (!p.rows) expand(p);
+  var total = p.rows.length, secs = p.data.sections, list = [], i;
+  if (secs.length >= 3 && secs.length <= 16) secs.forEach(function (sc, k) { list.push([p.starts[k], p.starts[k] + sc.rows.length]); });
+  else { var n = Math.min(12, total); for (i = 0; i < n; i++) list.push([Math.round(i * total / n), Math.round((i + 1) * total / n)]); }
+  return list;
+}
+function progressSvg(p) {
+  var sh = SHAPES[shapeOf(p)], idx = p.progress.idx, bands = bandsOf(p), n = bands.length, bw = (sh.w - 32) / n, uid2 = "c" + Math.random().toString(36).slice(2, 6), out = "", i;
+  for (i = 0; i < n; i++) {
+    var x0 = 16 + i * bw, x1 = x0 + bw + 0.6, st = bands[i], fill = idx >= st[1] ? (i % 2 ? "#b95f7d" : "#741b38") : idx >= st[0] ? "#919150" : "#fffafc";
+    out += '<path d="M' + x0 + ' 0Q' + (x0 + 7) + ' ' + sh.h / 2 + ' ' + x0 + ' ' + sh.h + 'L' + x1 + ' ' + sh.h + 'Q' + (x1 + 7) + ' ' + sh.h / 2 + ' ' + x1 + ' 0Z" fill="' + fill + '" stroke="#3f1521" stroke-opacity=".35" stroke-width="1.5"/>';
+  }
+  return '<svg class="prog" viewBox="0 0 ' + sh.w + ' ' + sh.h + '" role="img" aria-label="Progress picture: ' + Math.round(idx / p.rows.length * 100) + ' percent colored in"><defs><clipPath id="' + uid2 + '"><path d="' + sh.d + '"/></clipPath></defs><g clip-path="url(#' + uid2 + ')">' + out + '</g><path d="' + sh.d + '" fill="none" stroke="#3f1521" stroke-width="5" stroke-linejoin="round"/></svg>';
+}
+var progPic = h("div", { "class": "progpic" });
+
 /* ---------- project screen ---------- */
 var proj = $("proj"), jump = $("jump");
 var reminder = h("p", { "class": "reminder", hidden: "" });
@@ -203,11 +232,14 @@ var photoBox = section("Project photos");
 var planBox = section("Status and finish-by date");
 var openBox = h("div", { "class": "row" }, [btn("Pattern + counter", openPattern, "primary"), btn("Color chart", openChart)]);
 proj.insertBefore(openBox, proj.querySelector(".card"));
+proj.insertBefore(progPic, openBox);
+progPic.addEventListener("click", function () { var m = $("moreAll"); if (m) { m.open = true; } });
 var photoUrls = [];
 noteBox.parentNode.addEventListener("toggle", function () { if (cur && noteBox.parentNode.open) paintNotes(); });
 
 function renderExtrasLive() {
   if (!cur) return;
+  progPic.innerHTML = progressSvg(cur) + '<p class="hint">Olive = what you are knitting now. Dark and rose = done. White = still to come.</p>';
   var x = X(cur), n = cur.progress.idx + 1, t = x.notes[n];
   reminder.hidden = !t; reminder.textContent = t ? "Reminder: " + t : "";
   paintFloat();
@@ -282,7 +314,9 @@ function paintPlan() {
   var left = h("span", { "class": "hint", text: x.due ? dueText(x.due) : "" });
   var due = h("input", { type: "date", "aria-label": "Finish by", on: { change: function () { x.due = due.value || undefined; left.textContent = x.due ? dueText(x.due) : ""; saveSoon(); } } });
   due.value = x.due || "";
-  planBox.appendChild(field("Status", sel)); planBox.appendChild(field("Finish by", due)); planBox.appendChild(left);
+  var shp = h("select", { "aria-label": "Picture", on: { change: function () { x.shape = shp.value; saveSoon(); renderExtrasLive(); } } }, Object.keys(SHAPES).map(function (k) { return h("option", { value: k, text: SHAPES[k].name }); }));
+  shp.value = shapeOf(p);
+  planBox.appendChild(field("Status", sel)); planBox.appendChild(field("Progress picture", shp)); planBox.appendChild(field("Finish by", due)); planBox.appendChild(left);
   planBox.appendChild(h("p", { "class": "hint", text: "Time on this project: " + dur(x.ms) }));
 }
 
@@ -434,6 +468,7 @@ parseProject = function (o) {
     if (Array.isArray(s.counters)) x.counters = s.counters.slice(0, 30).map(function (c) { return { name: String(c && c.name || "Counter").slice(0, 30), v: Math.max(0, parseInt(c && c.v, 10) || 0) }; });
     Object.keys(s.notes || {}).forEach(function (k) { if (+k >= 1 && typeof s.notes[k] === "string") x.notes[+k] = s.notes[k].slice(0, 300); });
     if (STATUS.indexOf(s.status) >= 0) x.status = s.status;
+    if (SHAPES[s.shape]) x.shape = s.shape;
     if (/^\d{4}-\d\d-\d\d$/.test(s.due)) x.due = s.due;
     if (s.ms > 0) x.ms = +s.ms;
     var c = s.chart;
