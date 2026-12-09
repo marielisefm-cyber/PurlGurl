@@ -438,3 +438,13 @@ importText = function (text) {
   } catch (e) {}
   baseImport(text);
 };
+
+/* keep the knitting screen simple: every extra lives behind one "More" button */
+(function () {
+  var more = h("details", { id: "moreAll" }, [h("summary", { text: "More" })]), body = h("div", { "class": "pane" });
+  more.appendChild(body);
+  Array.prototype.slice.call(proj.children).forEach(function (c) {
+    if (c.tagName === "DETAILS") body.appendChild(c);
+  });
+  proj.appendChild(more);
+})();
