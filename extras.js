@@ -211,10 +211,12 @@ function bandsOf(p) {
   else { var n = Math.min(12, total); for (i = 0; i < n; i++) list.push([Math.round(i * total / n), Math.round((i + 1) * total / n)]); }
   return list;
 }
+var SLIP = ["#2c4670", "#a9cde4", "#d6246e", "#2c4670"], DEF = ["#741b38", "#b95f7d"];
+function stripesOf(p) { var c = X(p).stripes; return Array.isArray(c) && c.length ? c : shapeOf(p) === "slipper" ? SLIP : DEF; }
 function progressSvg(p) {
-  var sh = SHAPES[shapeOf(p)], idx = p.progress.idx, bands = bandsOf(p), n = bands.length, bw = (sh.w - 32) / n, uid2 = "c" + Math.random().toString(36).slice(2, 6), out = "", i;
+  var sh = SHAPES[shapeOf(p)], idx = p.progress.idx, bands = bandsOf(p), n = bands.length, bw = (sh.w - 32) / n, uid2 = "c" + Math.random().toString(36).slice(2, 6), out = "", i, cols = stripesOf(p);
   for (i = 0; i < n; i++) {
-    var x0 = 16 + i * bw, x1 = x0 + bw + 0.6, st = bands[i], fill = idx >= st[1] ? (i % 2 ? "#b95f7d" : "#741b38") : idx >= st[0] ? "#919150" : "#fffafc";
+    var x0 = 16 + i * bw, x1 = x0 + bw + 0.6, st = bands[i], fill = idx >= st[1] ? cols[i % cols.length] : idx >= st[0] ? "#919150" : "#fffafc";
     out += '<path d="M' + x0 + ' 0Q' + (x0 + 7) + ' ' + sh.h / 2 + ' ' + x0 + ' ' + sh.h + 'L' + x1 + ' ' + sh.h + 'Q' + (x1 + 7) + ' ' + sh.h / 2 + ' ' + x1 + ' 0Z" fill="' + fill + '" stroke="#3f1521" stroke-opacity=".35" stroke-width="1.5"/>';
   }
   return '<svg class="prog" viewBox="0 0 ' + sh.w + ' ' + sh.h + '" role="img" aria-label="Progress picture: ' + Math.round(idx / p.rows.length * 100) + ' percent colored in"><defs><clipPath id="' + uid2 + '"><path d="' + sh.d + '"/></clipPath></defs><g clip-path="url(#' + uid2 + ')">' + out + '</g><path d="' + sh.d + '" fill="none" stroke="#3f1521" stroke-width="5" stroke-linejoin="round"/></svg>';
@@ -239,7 +241,7 @@ noteBox.parentNode.addEventListener("toggle", function () { if (cur && noteBox.p
 
 function renderExtrasLive() {
   if (!cur) return;
-  progPic.innerHTML = progressSvg(cur) + '<p class="hint">Olive = what you are knitting now. Dark and rose = done. White = still to come.</p>';
+  progPic.innerHTML = progressSvg(cur) + '<p class="hint">Olive = what you are knitting now. Colors = done. White = still to come.</p>';
   var x = X(cur), n = cur.progress.idx + 1, t = x.notes[n];
   reminder.hidden = !t; reminder.textContent = t ? "Reminder: " + t : "";
   paintFloat();
@@ -316,7 +318,14 @@ function paintPlan() {
   due.value = x.due || "";
   var shp = h("select", { "aria-label": "Picture", on: { change: function () { x.shape = shp.value; saveSoon(); renderExtrasLive(); } } }, Object.keys(SHAPES).map(function (k) { return h("option", { value: k, text: SHAPES[k].name }); }));
   shp.value = shapeOf(p);
-  planBox.appendChild(field("Status", sel)); planBox.appendChild(field("Progress picture", shp)); planBox.appendChild(field("Finish by", due)); planBox.appendChild(left);
+  var cw = h("div", { "class": "swatches" }), cl = stripesOf(p).slice();
+  ["A", "B", "C", "D"].forEach(function (ltr, k) {
+    var ci = h("input", { type: "color", "aria-label": "Stripe " + ltr, value: cl[k % cl.length], on: { input: function () { cl[k] = ci.value; x.stripes = cl.slice(0, 4); saveSoon(); renderExtrasLive(); } } });
+    ci.style.cssText = "width:44px;height:44px;padding:0;border:2px solid var(--line);border-radius:50%;background:none";
+    cw.appendChild(h("span", { "class": "hint" }, [ltr + " ", ci]));
+  });
+  if (cl.length < 4) while (cl.length < 4) cl.push(cl[cl.length % 2]);
+  planBox.appendChild(field("Status", sel)); planBox.appendChild(field("Progress picture", shp)); planBox.appendChild(h("p", { "class": "hint", text: "Stripe colors, in order:" })); planBox.appendChild(cw); planBox.appendChild(field("Finish by", due)); planBox.appendChild(left);
   planBox.appendChild(h("p", { "class": "hint", text: "Time on this project: " + dur(x.ms) }));
 }
 
@@ -469,6 +478,7 @@ parseProject = function (o) {
     Object.keys(s.notes || {}).forEach(function (k) { if (+k >= 1 && typeof s.notes[k] === "string") x.notes[+k] = s.notes[k].slice(0, 300); });
     if (STATUS.indexOf(s.status) >= 0) x.status = s.status;
     if (SHAPES[s.shape]) x.shape = s.shape;
+    if (Array.isArray(s.stripes) && s.stripes.every(function (c) { return /^#[0-9a-f]{6}$/i.test(c); })) x.stripes = s.stripes.slice(0, 4);
     if (/^\d{4}-\d\d-\d\d$/.test(s.due)) x.due = s.due;
     if (s.ms > 0) x.ms = +s.ms;
     var c = s.chart;
