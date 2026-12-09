@@ -80,3 +80,9 @@ input[type=date] { font: inherit; font-size: 16px; padding: 10px; border: 1px so
 .grid .cur2 { outline: 3px solid var(--wine); outline-offset: -2px; z-index: 1; }
 .btn2[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .float .row { flex-wrap: wrap; } .float .row .btn2 { padding: 8px 12px; min-height: 44px; }
+.term { background: none; border: 0; border-bottom: 2px dotted var(--rasp); border-radius: 0; color: inherit; font: inherit; padding: 0; margin: 0; cursor: pointer; }
+.tipbox { position: fixed; left: 12px; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 30; max-width: 496px; margin: 0 auto; background: var(--surface); border: 2px solid var(--rasp); border-radius: 22px; box-shadow: 0 6px 0 var(--line), 0 12px 30px rgba(63,21,33,.25); padding: 14px 16px; }
+.tipbox p { margin: 6px 0 10px; font-size: 17px; }
+.sheet .scroll details { margin-bottom: 10px; } .sheet .scroll details .hint { margin: 0 0 8px; }
+ol.steps { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; } ol.steps li { font-size: 16px; }
+.sheet .scroll details > a.btn2, .sheet .scroll details > button.btn2 { margin: 0 8px 12px 0; }

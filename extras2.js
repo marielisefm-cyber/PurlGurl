@@ -186,3 +186,122 @@ importText = function (text) {
   } catch (e) {}
   baseImport2(text);
 };
+
+/* ---------- beginner help: tap a word to learn it, and the Oops guide ---------- */
+function yt(q) { return "https://www.youtube.com/results?search_query=" + encodeURIComponent(q); }
+var TERMS = {
+  rs: ["RS: right side", "The side that shows on the outside when it is worn.", "knitting right side wrong side"],
+  ws: ["WS: wrong side", "The inside of your work.", "knitting right side wrong side"],
+  k: ["K: knit", "Put the right needle into the front of the next stitch, wrap the yarn around it, and pull the loop through. A number after it, like K2, means knit that many stitches.", "how to knit stitch for beginners"],
+  p: ["P: purl", "Like a knit, but the yarn is in front and the needle goes into the stitch from the right. A number after it, like P2, means purl that many stitches.", "how to purl stitch for beginners"],
+  st: ["St, sts: stitch, stitches", "One loop on your needle. Sts is the plural.", "how to count knitting stitches"],
+  kfb: ["Kfb: knit front and back", "An increase. Knit into the front of the stitch, but do not drop it. Then knit into the back of the same stitch, and drop it. One stitch becomes two.", "how to kfb knit front and back"],
+  k2tog: ["K2tog: knit 2 together", "A decrease. Put the right needle through the next 2 stitches at once and knit them as one. You end up with one stitch fewer.", "how to k2tog knit 2 together"],
+  k3tog: ["K3tog: knit 3 together", "A decrease. Knit the next 3 stitches together as one. You end up with 2 stitches fewer.", "how to k3tog"],
+  p2tog: ["P2tog: purl 2 together", "A decrease. Purl the next 2 stitches together as one.", "how to p2tog purl 2 together"],
+  skp: ["Skp: slip, knit, pass over", "A decrease. Slip 1 stitch knit-wise, knit the next stitch, then lift the slipped stitch over it and off.", "how to skp slip knit pass over"],
+  ssk: ["Ssk: slip, slip, knit", "A decrease. Slip 2 stitches knit-wise one at a time, then put the left needle through the front of both and knit them together.", "how to ssk"],
+  yo: ["Yo: yarn over", "Bring the yarn over the right needle to make a new stitch and a little hole.", "how to yarn over knitting"],
+  m1: ["M1: make 1", "An increase. Lift the strand between two stitches onto the left needle and knit it through the back.", "how to M1 make one knitting"],
+  m1l: ["M1L: make 1 left", "An increase that leans left. Lift the strand between stitches onto the left needle from front to back, and knit it through the back loop.", "how to m1l make one left"],
+  m1r: ["M1R: make 1 right", "An increase that leans right. Lift the strand between stitches onto the left needle from back to front, and knit it through the front loop.", "how to m1r make one right"],
+  slip: ["Slip", "Move a stitch from the left needle to the right needle without knitting it. 'Purl-wise' means put the needle in as if to purl.", "how to slip a stitch knitting"],
+  wyif: ["Wyif: with yarn in front", "Hold the working yarn in front of your work, toward you.", "knitting with yarn in front wyif"],
+  wyib: ["Wyib: with yarn in back", "Hold the working yarn behind your work, away from you.", "knitting with yarn in back wyib"],
+  pm: ["Pm: place marker", "Put a stitch marker on the right needle. It marks a spot you need to find again.", "how to use stitch markers knitting"],
+  sm: ["Sm: slip marker", "When you get to the marker, move it from the left needle to the right needle.", "how to use stitch markers knitting"],
+  co: ["CO: cast on", "Make the first stitches on your needle.", "how to cast on knitting for beginners"],
+  bo: ["BO: bind off", "Finish the edge so the stitches do not unravel.", "how to bind off knitting for beginners"],
+  rep: ["Rep: repeat", "Do the steps again as many times as it says.", "how to read knitting pattern repeats"],
+  tbl: ["Tbl: through the back loop", "Put the needle into the back of the stitch instead of the front. It twists the stitch.", "knit through back loop tbl"]
+};
+var TERM_RE = /\b(k2tog|k3tog|p2tog|kfb|skp|ssk|wyif|wyib|m1l|m1r|m1|yo|sts?|rs|ws|slip|sm|pm|tbl|co|bo|rep|k\d*|p\d*)\b/gi;
+function termKey(w) { w = w.toLowerCase(); if (/^k\d+$/.test(w)) return "k"; if (/^p\d+$/.test(w)) return "p"; return w === "sts" ? "st" : w; }
+var tipEl = null;
+function closeTip() { if (tipEl) { tipEl.remove(); tipEl = null; } }
+function showTip(key) {
+  var t = TERMS[key]; if (!t) return; closeTip();
+  tipEl = h("div", { "class": "tipbox", role: "dialog", "aria-label": t[0] }, [h("b", { text: t[0] }), h("p", { text: t[1] }),
+    h("div", { "class": "row" }, [h("a", { "class": "btn2", href: yt(t[2]), target: "_blank", rel: "noopener", text: "Watch a video" }), btn("Got it", closeTip, "primary")])]);
+  document.body.appendChild(tipEl);
+}
+function linkify() {
+  var el = $("instr"), text = el.textContent, last = 0, m;
+  if (!text) return;
+  el.textContent = "";
+  TERM_RE.lastIndex = 0;
+  while ((m = TERM_RE.exec(text))) {
+    var key = termKey(m[0]); if (!TERMS[key]) continue;
+    if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+    el.appendChild(h("button", { type: "button", "class": "term", text: m[0], on: { click: (function (k) { return function () { showTip(k); }; })(key) } }));
+    last = m.index + m[0].length;
+  }
+  el.appendChild(document.createTextNode(text.slice(last)));
+}
+var baseRel2 = renderExtrasLive;
+renderExtrasLive = function () {
+  baseRel2(); linkify();
+  var ll = cur && X(cur).lifelines;
+  if (ll && ll.length) progPic.appendChild(h("p", { "class": "hint", text: "Last lifeline: row " + ll[ll.length - 1] }));
+};
+$("homeBtn").addEventListener("click", closeTip);
+$("done").addEventListener("click", closeTip); $("back").addEventListener("click", closeTip);
+
+var GUIDE = [
+  { title: "I dropped a stitch", video: "how to fix a dropped stitch knitting",
+    steps: ["Stop, and do not pull on the yarn. Lay your work down flat.", "Find the loose loop and the little ladder of bars above it. This is only easy to fix if it is a few rows down.",
+      "Take a crochet hook, or the tip of a spare needle. Put it through the loose loop from front to back.", "Catch the lowest bar of the ladder and pull it through the loop. That makes the stitch again.",
+      "Repeat with each bar, working up the ladder.", "Put the last stitch back on your left needle, not twisted: the front leg of the loop goes toward you."],
+    note: "Garter stitch (knit every row) is trickier because the ladder switches between bumps and bars. If it is more than 2 rows down or it looks confusing, tink back instead (below), or send me a photo in chat." },
+  { title: "I have an extra stitch", video: "how to fix an extra stitch knitting",
+    steps: ["Count your stitches again, slowly. Put a marker or scrap yarn every 10 stitches to make counting easier.", "Check the pattern. Did you do an increase twice? Is there a hole, which means a yarn over by accident?",
+      "If you just did it, tink back (below) to the mistake and redo it.", "If it is rows back, knit 2 stitches together (k2tog) on your next row, close to the extra stitch. In garter it hides well.",
+      "Tell the app: tap More, then 'Lost your place?', and under 'I have' type your real stitch count."] },
+  { title: "I am missing a stitch", video: "how to fix a missing stitch knitting",
+    steps: ["Count again, slowly, to be sure.", "Look for a dropped stitch, a stitch you skipped, or an increase you forgot.", "If it is a dropped stitch, pick it up (see 'I dropped a stitch').",
+      "If you just did it, tink back (below) to the mistake and redo it.", "If it is rows back and you cannot find it, add one stitch on your next row with M1 (make 1), close to the edge.",
+      "Tell the app: tap More, then 'Lost your place?', and under 'I have' type your real stitch count."] },
+  { title: "How to tink back (knit backwards)", video: "how to tink knitting",
+    note: "Tink is knit spelled backwards. Do it slowly. Rows with yarn overs or decreases are trickier, so watch the video first.",
+    steps: ["Hold the needle with your stitches in your right hand, and keep the yarn at the back. In garter that is true for every stitch.", "Put the left needle tip into the stitch below the first stitch on the right needle, from front to back.",
+      "Slide the top stitch off the right needle, and gently pull the yarn to undo it. The stitch below is now on the left needle.", "Repeat until you reach the mistake.",
+      "If you finish undoing a whole row, switch the needle with the stitches back into your right hand and keep going.", "In the app, tap Back once for each row you undo, so your row number matches your work."] },
+  { title: "Lifelines (a safety line)", video: "how to add a lifeline knitting", lifeline: true,
+    note: "A lifeline is a thin thread run through one finished row. If you ever have to rip back, you only unravel down to the thread, and the stitches are held safe.",
+    steps: ["Pick a finished row. Good times are after a hard section, or every 20 to 30 rows.", "Thread a long piece of smooth thin thread onto a tapestry needle. Dental floss or sewing thread works. Use a color you can see against your yarn.",
+      "Slide the needle through every stitch on your needle. On a circular needle you can run it along the cable too.", "Leave tails at both ends and keep knitting.",
+      "To rip back, pull your needle out and unravel down to the thread. Then put the stitches back on your needle, not twisted. A needle one size smaller helps.", "Tap the button below so the app remembers which row it was."] },
+  { title: "I lost my place in the pattern", video: "how to count rows garter stitch",
+    steps: ["In garter stitch, each ridge (bump line) along the edge is 2 rows.", "Count the ridges and multiply by 2. If there is one extra bump on the needle, add 1.",
+      "In the app, tap More, then 'Lost your place?', type the row number and tap Go.", "Tip: put a pin or marker on the right side (RS) so you always know which side you are on."] },
+  { title: "How do I count my stitches?", video: "how to count stitches knitting",
+    steps: ["Slide the stitches along the needle and count each one as you touch it.", "Put a marker or a bit of scrap yarn every 10 stitches, then count the groups.", "On a knit side, count the little V's. In garter, count the bumps.",
+      "Type your count into the app: More, then 'Lost your place?', then 'I have'."] }
+];
+function openOops() {
+  var box = openSheet("Oops, help!");
+  box.appendChild(h("p", { "class": "instr", text: "Take a breath. Almost everything in knitting can be fixed. What happened?" }));
+  GUIDE.forEach(function (g) {
+    var kids = [h("summary", { text: g.title })];
+    if (g.note) kids.push(h("p", { "class": "hint", text: g.note }));
+    kids.push(h("ol", { "class": "steps" }, g.steps.map(function (t) { return h("li", { text: t }); })));
+    if (g.lifeline) {
+      var msg = h("p", { "class": "hint", role: "status" }), show = function () { var ll = X(cur).lifelines || []; msg.textContent = ll.length ? "Lifelines at rows: " + ll.join(", ") + ". To go back to one, tap More, 'Lost your place?', and type the row." : "No lifelines yet."; };
+      kids.push(btn("I just put a lifeline in", function () {
+        var n = cur.progress.idx; if (n < 1) { msg.textContent = "Finish at least one row first."; return; }
+        var ll = X(cur).lifelines || (X(cur).lifelines = []); if (ll.indexOf(n) < 0) ll.push(n); saveSoon(); show(); renderExtrasLive();
+      }, "primary")); kids.push(msg); show();
+    }
+    kids.push(h("a", { "class": "btn2", href: yt(g.video), target: "_blank", rel: "noopener", text: "Watch a video" }));
+    box.appendChild(h("details", { "class": "oops" }, kids));
+  });
+  box.appendChild(h("p", { "class": "hint", text: "Videos need internet. Still stuck? Send me a photo in chat." }));
+}
+openBox.appendChild(btn("Oops, help!", openOops));
+
+var baseParse3 = parseProject;
+parseProject = function (o) {
+  var p = baseParse3(o), s = o.x;
+  if (s && Array.isArray(s.lifelines)) X(p).lifelines = s.lifelines.filter(function (n) { return isInt(n) && n >= 1 && n <= 20000; }).slice(0, 50);
+  return p;
+};
