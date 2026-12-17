@@ -39,7 +39,8 @@ function slipperSplit(parts, w) {
   var rest = parts.filter(function (k) { return k !== sole; });
   var heel = rest.filter(function (k) { return k.minx < 0.08 * w && k.maxx - k.minx > 0.3 * w; }).sort(function (a, b) { return b.miny - a.miny; });
   var top = rest.filter(function (k) { return heel.indexOf(k) < 0; }).sort(function (a, b) { return a.minx - b.minx; });
-  return heel.length >= 2 && top.length >= 6 ? { sole: sole, heel: heel, top: top } : null;
+  var collar = heel.length >= 4 ? heel.pop() : null;
+  return heel.length >= 2 && top.length >= 6 ? { sole: sole, heel: heel, top: top, collar: collar } : null;
 }
 function footInfo(p) {
   var secs = p.data.sections, idx = p.progress.idx, wins = [];
@@ -63,6 +64,7 @@ function slipperPrep(p, im, w, hgt, c, cx, px, lab, sl) {
   put(sl.heel, 0, hf, function (j) { return j % 2 ? B : A; }, "bt");
   put(sl.top, hf, hf + tf, function (j) { return j % 2 ? B : A; }, "bt");
   put([sl.sole], hf + tf, 1, function () { return D; }, "rl");
+  if (sl.collar) { var ct = (fi.b - fi.a - 1) / Math.max(1, fi.b - fi.a); rng[sl.collar.id] = { a: ct, b: ct, c: edgeOf(p), dir: "bt" }; info[sl.collar.id] = sl.collar; }
   var idxs = [], ts = [], cols = [], i, n = w * hgt;
   for (i = 0; i < n; i++) {
     var r = rng[lab[i]]; if (!r) continue;
@@ -151,7 +153,7 @@ function prep(p, im) {
   var out = cx.createImageData(w, hgt); out.data.set(px);
   return { w: w, h: hgt, c: c, cx: cx, src: new Uint8ClampedArray(px), out: out, u32: new Uint32Array(out.data.buffer), idxs: Int32Array.from(idxs), ts: ts, col: col, gry: gry, hue: hue, count: m };
 }
-function sigOf(p) { var x = X(p), f = p.rows ? footInfo(p) : {}; return JSON.stringify([planOf(p), x.picDir, x.picHue, p.rows ? p.rows.length : 0, x.sole, f.a, f.b, f.heel, f.top, f.sole]); }
+function sigOf(p) { var x = X(p), f = p.rows ? footInfo(p) : {}; return JSON.stringify([planOf(p), x.picDir, x.picHue, p.rows ? p.rows.length : 0, x.sole, x.edge, f.a, f.b, f.heel, f.top, f.sole]); }
 function getPrep(p) {
   var x = X(p); if (!x.pic) return Promise.resolve(null);
   if (!p.rows) expand(p);
@@ -219,10 +221,10 @@ paintColors = function () {
     wrap.appendChild(field("Color fills", dir));
     var cv = h("canvas", { "class": "pcv", "aria-label": "Pattern photo. Tap the yarn to choose what gets recolored." });
     wrap.appendChild(cv);
-    if (cur && X(cur).pic) { var sc = h("input", { type: "color", value: x.sole || planOf(p)[0].c, "aria-label": "Sole color", on: { input: function () { x.sole = sc.value; saveSoon(); renderExtrasLive(); } } }); sc.style.cssText = "width:44px;height:44px;padding:0;border:2px solid var(--line);border-radius:50%;background:none"; wrap.appendChild(h("div", { "class": "item sp slonly", hidden: "" }, [sc, h("span", { "class": "hint", text: "Sole color (slipper template)" })])); }
+    if (cur && X(cur).pic) { var sc = h("input", { type: "color", value: x.sole || planOf(p)[0].c, "aria-label": "Sole color", on: { input: function () { x.sole = sc.value; saveSoon(); renderExtrasLive(); } } }); sc.style.cssText = "width:44px;height:44px;padding:0;border:2px solid var(--line);border-radius:50%;background:none"; var ec = h("input", { type: "color", value: edgeOf(p), "aria-label": "I-cord color", on: { input: function () { x.edge = ec.value; saveSoon(); renderExtrasLive(); } } }); ec.style.cssText = sc.style.cssText; wrap.appendChild(h("div", { "class": "item sp slonly", hidden: "" }, [sc, h("span", { "class": "hint", text: "Sole color" }), ec, h("span", { "class": "hint", text: "I-cord color" })])); }
     var note = h("p", { "class": "hint", text: "Tap the yarn in the photo if the wrong part changed color." });
     wrap.appendChild(note);
-    paintPic(p, cv).then(function (d) { if (d && d.slipper) { note.textContent = "Heel stripes, then top stripes, then the sole fill in for the foot you are on. Stripes alternate your first two colors."; var sl2 = wrap.querySelector(".slonly"); if (sl2) sl2.hidden = false; } else if (d && d.lineart) note.textContent = "This is a drawing, so each part of it fills in as you knit that part of the pattern."; else if (d && !d.count) note.textContent = "I could not find the yarn. Tap it in the photo."; });
+    paintPic(p, cv).then(function (d) { if (d && d.slipper) { note.textContent = "Heel stripes, top stripes, then the sole fill in for the foot you are on, and the i-cord edge colors in on the last row of each foot, when you add it. Stripes alternate your first two colors."; var sl2 = wrap.querySelector(".slonly"); if (sl2) sl2.hidden = false; } else if (d && d.lineart) note.textContent = "This is a drawing, so each part of it fills in as you knit that part of the pattern."; else if (d && !d.count) note.textContent = "I could not find the yarn. Tap it in the photo."; });
     cv.addEventListener("click", function (ev) {
       getPrep(p).then(function (d) {
         if (!d) return;
