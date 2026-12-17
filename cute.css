@@ -9,7 +9,7 @@
   --display: "Corben", Georgia, serif; --body: "Helvetica Neue", Helvetica, Arial, sans-serif; --script: "Reenie Beanie", cursive;
   color-scheme: light;
 }
-body { background-color: var(--bg); background-image: linear-gradient(rgba(255,253,231,.92), rgba(255,253,231,.92)), url(plaid.png); background-size: auto, 156px 78px; font-family: var(--body); }
+body { background: var(--bg); font-family: var(--body); }
 h1, h2, .big, .stnum, .nm, .pill, #done, .bigbtn b { font-family: var(--display); }
 .hint, .meta, .sub { font-weight: 300; }
 .hero p { font-family: var(--script); font-size: 26px; line-height: 1; letter-spacing: .01em; }
@@ -105,7 +105,7 @@ ol.steps { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: 
 #plist .pic img.pp, .apic img.pp { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 #plist button.pcard:nth-child(even) .pic { background: var(--sky); }
-#plist button.pcard:nth-child(3n) .pic { background: var(--sun); }
+
 
 /* ===== Flat editorial look (brand board): sharp rectangles, no shadows, tracked small caps ===== */
 html body .card, html body details, html body #plist button, html body .float, html body .tipbox, html body .ptiles div, html body .bcol, html body .bcard, html body .pitem, html body .reminder, html body .pcv, html body .finpic, html body .thumb, html body .photos img, html body .counter, html body .tile, html body #plist .pic, html body .apic, html body .sheet .scroll canvas, html body .sheet .scroll img { border-radius: 0 !important; box-shadow: none !important; }
@@ -138,9 +138,41 @@ html body .bars i { border-radius: 0; }
 html body .actions { border-top: 1px solid var(--line); }
 html body .tipbox { border: 1px solid var(--wine); }
 html body .ring { box-shadow: none; }
-html body .card.cont { background: var(--wine) !important; color: var(--bg); border-color: var(--wine) !important; padding: 16px; }
-html body .card.cont::before { content: "On the hook"; display: block; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--sky); }
-html body .card.cont .pinfo b { color: var(--bg); font-family: var(--display); font-weight: 400; font-size: 20px; }
-html body .card.cont .sub { color: #e6d7ba; }
-html body .card.cont .ring { color: var(--bg); background: radial-gradient(var(--wine) 58%, transparent 60%), conic-gradient(var(--sun) calc(var(--p) * 1%), rgba(255,253,231,.22) 0); }
-html body .card.cont .bigbtn { background: var(--accent); border-color: var(--accent); }
+
+/* ===== Mock-up home layout ===== */
+.hero2 { margin: 0 0 22px; } 
+.hero2 .hdr { display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; margin: 4px 0 14px; }
+.hero2 .plaid { position: relative; height: 210px; background: var(--bg) url(plaid.png) 0 0 / 156px 78px; }
+.hero2 .hibox { position: absolute; inset: 34px; background: var(--bg); padding: 8px; box-sizing: border-box; }
+.hero2 .hiin { height: 100%; box-sizing: border-box; border: 1px solid var(--wine); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; padding: 0 10px; }
+.hero2 .hi { font-family: var(--display); font-size: 38px; line-height: 1.05; }
+.hero2 .hs { font-family: var(--script); font-size: 26px; line-height: 1.05; }
+html body .tile { padding: 14px 14px 12px; text-align: left; }
+html body .tile b { font-family: var(--display); font-size: 30px; font-weight: 400; line-height: 1.1; margin-bottom: 14px; }
+html body .tile span { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+.pane { gap: 20px; }
+html body .card.cont { background: var(--wine) !important; color: var(--bg); border: 0 !important; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
+.cont .lbl { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+.cont .cnm { font-family: var(--display); font-size: 26px; line-height: 1.1; }
+.cont .pbar { height: 3px; background: rgba(255,253,231,.25); } .cont .pbar i { display: block; height: 100%; background: var(--sun); }
+.cont .rl { display: flex; justify-content: space-between; font-size: 12px; }
+.cont .scr { font-family: var(--script); font-size: 32px; line-height: 1; color: var(--sky); }
+.cont .bigbtn { margin-top: 6px; padding: 16px; }
+.cont .bigbtn b { font-size: 12px; }
+.phead { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 -4px; }
+.phead h2 { margin: 0; font-size: 24px; }
+.phead .seg { margin: 0; }
+html body .seg button { min-height: 28px; font-size: 10px; }
+#plist { gap: 10px !important; }
+html body #plist button.pcard { border: 0 !important; background: none !important; padding: 0 !important; gap: 8px; }
+html body #plist .pic { aspect-ratio: auto; height: 150px; margin: 0; }
+html body #plist .ring, html body #plist .sub:last-child { display: none; }
+html body #plist .nm { font-family: var(--display); font-weight: 400; font-size: 18px; line-height: 1.15; padding: 0; }
+html body #plist .sub { padding: 0; font-size: 12px; font-weight: 400; color: var(--ink); }
+#home .pane > .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#home .pane > .row .btn2 { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; margin: 0; }
+#home .pane > .row .btn2.out { background: none; color: var(--wine); border: 1px solid var(--wine); }
+#home .pane > .row .btn2 input { display: none; }
+html body .phead h2 { text-transform: none; color: var(--ink); letter-spacing: 0; font-size: 24px; }
+html body #plist li:nth-child(even) .pic { background: var(--sky); }
+html body #plist li:nth-child(odd) .pic { background: var(--pink); }
