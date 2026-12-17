@@ -301,3 +301,10 @@ html body .fincard .finpic { border: 0; border-radius: 0; height: 230px; max-hei
 html body .fincard .finbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 html body .fincard .finbtns > * { width: 100%; margin: 0; }
 html body .fincard .item > span:first-child { font-size: 14px; }
+
+/* Backup nudge and the save line */
+.bknote { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--sun); background: var(--surface); padding: 12px 14px; margin: 0 0 14px; }
+.bknote[hidden] { display: none; }
+.bknote .bkt { flex: 1 1 160px; font-size: 13px; line-height: 1.35; }
+html body .bknote .btn2 { min-height: 36px; }
+.bkline { margin-top: 2px; }
