@@ -88,6 +88,7 @@ function paintHome() {
 var baseHome = renderHome, cont = h("div");
 panes.projects.insertBefore(cont, $("plist"));
 function ago(t) {
+  if (!t) return "New";
   var m = Math.round((Date.now() - (t || 0)) / 60000);
   if (m < 2) return "just now"; if (m < 60) return m + " minutes ago";
   var hr = Math.round(m / 60); if (hr < 24) return hr + (hr === 1 ? " hour ago" : " hours ago");
