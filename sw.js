@@ -1,4 +1,4 @@
-var V = "rowcounter-v32";
+var V = "rowcounter-v33";
 var ASSETS = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "cute.css", "plaid.png", "extras.js", "extras2.js", "extras3.js", "extras4.js", "extras5.js", "extras6.js", "extras7.js", "extras8.js", "extras9.js", "extras10.js", "knit.png", "corben-400.woff2", "corben-700.woff2", "reenie-beanie.woff2", "pdf.min.js", "pdf.worker.min.js"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));

@@ -22,6 +22,7 @@ paintPatterns = function (el) {
   var cards = Array.prototype.slice.call(el.querySelectorAll(":scope > .card")).slice(0, sorted.length);
   cards.forEach(function (c, i) {
     var pt = sorted[i]; if (!pt) return;
+    c.classList.add("patcard");
     var pick = h("input", { type: "file", accept: "application/pdf,image/*", on: { change: function () {
       var f = pick.files[0]; if (!f) return; attach(pt, f).then(function () { paintYarn(); });
     } } });
@@ -77,5 +78,15 @@ paintArchive = function () {
     var ob = btn("Open", function () { open.click(); }); ob.className += " aopenbtn";
     c.insertBefore(row, back); row.appendChild(ob); row.appendChild(back);
   });
+};
+
+/* More menu: show the project name under the heading, like the mock-up */
+var moreSub = h("span", { "class": "msub" });
+(function () { var sm = $("moreAll") && $("moreAll").querySelector("summary"); if (sm) sm.appendChild(moreSub); })();
+var baseOpen10 = openProject;
+openProject = function () {
+  var r = baseOpen10.apply(this, arguments);
+  try { moreSub.textContent = $("pName").textContent || ""; } catch (e) {}
+  return r;
 };
 })();

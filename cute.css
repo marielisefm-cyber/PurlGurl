@@ -250,3 +250,46 @@ html body .aitem .arow .btn2 { width: 100%; }
 html body .pitem .pn span:first-child { font-family: var(--display); font-weight: 400; font-size: 17px; }
 html body .pitem .pw { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; font-weight: 300; }
 html body .pitem .pb i { background: var(--sun); }
+
+/* Yarn skein cards, like the mock-up */
+html body .pane .card.item { flex-direction: row !important; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 16px; }
+html body .pane .card.item .dot { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; }
+html body .pane .card.item .pinfo { flex: 1 1 calc(100% - 46px); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+html body .pane .card.item .pinfo b { font-family: var(--display); font-weight: 400; font-size: 18px; line-height: 1.15; }
+html body .pane .card.item .pinfo .hint { font-size: 12px; }
+html body .pane .card.item .ydin { width: 100%; margin: 4px 0 0; }
+html body .pane .card.item > .btn2 { margin: 0; min-width: 46px; padding: 0 10px; min-height: 38px; }
+html body .pane .card.item > .btn2:nth-of-type(1) { margin-left: auto; }
+
+/* More menu, like the mock-up */
+html body #moreAll { border: 0; background: none; padding: 0; }
+html body #moreAll > summary { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.05; padding: 0; display: block; }
+html body #moreAll > summary .msub { display: block; font-family: var(--body); font-size: 12px; font-weight: 300; margin-top: 4px; }
+html body #moreAll > .pane { padding: 14px 0 0; display: flex; flex-direction: column; gap: 10px; }
+html body #moreAll > .pane > details { border: 1px solid var(--line); background: var(--surface); padding: 0; margin: 0; }
+html body #moreAll > .pane > details > summary { font-family: var(--display); font-weight: 400; font-size: 18px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; list-style: none; }
+html body #moreAll > .pane > details > summary::-webkit-details-marker { display: none; }
+html body #moreAll > .pane > details > summary::after { content: "\25B8"; font-size: 14px; }
+html body #moreAll > .pane > details[open] > summary::after { content: "\25BE"; }
+html body #moreAll > .pane > details > div { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+html body #moreAll > .pane > details .btn2 { width: 100%; }
+html body #moreAll > .pane > details .star { width: auto; min-width: 34px; }
+html body #moreAll > .pane > details .row { display: flex; gap: 10px; }
+html body #moreAll > summary { border: 0; border-bottom: 0; }
+html body #moreAll > .pane { border: 0; border-top: 0; }
+html body .pane .card.item .ydin { appearance: textfield; -moz-appearance: textfield; }
+html body .pane .card.item .ydin::-webkit-outer-spin-button, html body .pane .card.item .ydin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* sub-groups inside a More group look like the mock-up's full-width buttons */
+html body #moreAll .pane > details details { border: 1px solid var(--ink); background: none; margin: 0; }
+html body #moreAll .pane > details details > summary { font-family: var(--body); font-weight: 500; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; min-height: 46px; display: flex; align-items: center; justify-content: center; position: relative; list-style: none; padding: 0 34px; }
+html body #moreAll .pane > details details > summary::-webkit-details-marker { display: none; }
+html body #moreAll .pane > details details > summary::after { content: "\25B8"; position: absolute; right: 12px; font-size: 12px; }
+html body #moreAll .pane > details details[open] > summary::after { content: "\25BE"; }
+html body #moreAll .pane > details details > div { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+html body #moreAll > .pane > details > summary { border-bottom: 0; }
+/* pattern cards: plain star top right, like the mock-up */
+html body .patcard > .item { align-items: flex-start; gap: 10px; }
+html body .patcard > .item > .pinfo { order: 1; flex: 1; min-width: 0; }
+html body .patcard > .item > .pinfo b { font-family: var(--display); font-weight: 400; font-size: 19px; line-height: 1.15; }
+html body .patcard > .item > .btn2 { order: 2; border: 0; background: none; color: var(--sun); font-size: 22px; min-width: 28px; min-height: auto; padding: 0; letter-spacing: 0; }
+html body .patcard > .item > .btn2.danger { order: 3; color: var(--muted); font-size: 16px; }
