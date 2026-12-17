@@ -1,0 +1,151 @@
+"use strict";
+/* Pattern photo as the progress picture: the yarn in the photo is recolored with your colors as you knit. Photos stay on this phone. */
+var PIC = {};
+function picId(p) { return p.id + ":pic"; }
+function loadImg(blob) { return new Promise(function (res) { var u = URL.createObjectURL(blob), im = new Image(); im.onload = function () { URL.revokeObjectURL(u); res(im); }; im.onerror = function () { URL.revokeObjectURL(u); res(null); }; im.src = u; }); }
+function shrinkTo(file, max) {
+  return loadImg(file).then(function (im) {
+    if (!im) return null;
+    var k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = h("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    return new Promise(function (res) { c.toBlob(function (b) { res(b); }, "image/jpeg", 0.88); });
+  });
+}
+function toHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, hh = 0, s = 0;
+  if (d) {
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60;
+  }
+  return [hh, s, l];
+}
+function fromHsl(hh, s, l) {
+  var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((hh / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
+  if (hh < 60) { r = c; g = x; } else if (hh < 120) { r = x; g = c; } else if (hh < 180) { g = c; b = x; } else if (hh < 240) { g = x; b = c; } else if (hh < 300) { r = x; b = c; } else { r = c; b = x; }
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+function pack(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
+function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+function hueDist(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+
+/* find the yarn pixels (the strongest color in the photo, or the spot you tapped), and decide when each one counts as knitted */
+function prep(p, im) {
+  var x = X(p), w = im.naturalWidth, hgt = im.naturalHeight, c = h("canvas"); c.width = w; c.height = hgt;
+  var cx = c.getContext("2d", { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+  var src = cx.getImageData(0, 0, w, hgt), px = src.data, n = w * hgt, i, hue = x.picHue, minS = 0.4;
+  if (typeof hue !== "number") {
+    var bins = new Float32Array(36), sums = new Float32Array(36);
+    for (i = 0; i < n; i += 3) { var q = toHsl(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); if (q[1] > 0.4 && q[2] > 0.12 && q[2] < 0.9) { bins[Math.floor(q[0] / 10) % 36] += q[1]; sums[Math.floor(q[0] / 10) % 36] += q[1] * q[0]; } }
+    var best = 0; for (i = 1; i < 36; i++) if (bins[i] > bins[best]) best = i;
+    hue = bins[best] ? sums[best] / bins[best] : 0;
+  }
+  var idxs = [], ls = [], xs = [], ys = [], lSum = 0, k = 0;
+  for (i = 0; i < n; i++) {
+    var q2 = toHsl(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+    if (q2[1] > minS && q2[2] > 0.08 && q2[2] < 0.95 && hueDist(q2[0], hue) < 16) { idxs.push(i); ls.push(q2[2]); xs.push(i % w); ys.push(Math.floor(i / w)); lSum += q2[2]; }
+  }
+  var m = idxs.length, lM = m ? lSum / m : 0.5, dir = x.picDir || "lr", axis = dir === "lr" || dir === "rl" ? xs : ys, lo = 1e9, hi = -1e9;
+  for (k = 0; k < m; k++) { if (axis[k] < lo) lo = axis[k]; if (axis[k] > hi) hi = axis[k]; }
+  var span = Math.max(1, hi - lo), total = p.rows.length, pl = planOf(p), cyc = pl.reduce(function (a, s) { return a + Math.max(1, s.n); }, 0), hsl = pl.map(function (s) { var r = hexRgb(s.c); return toHsl(r[0], r[1], r[2]); });
+  var ts = new Float32Array(m), col = new Uint32Array(m), gry = new Uint32Array(m);
+  for (k = 0; k < m; k++) {
+    var t = (axis[k] - lo) / span; if (dir === "rl" || dir === "bt") t = 1 - t; ts[k] = t;
+    var si = 0;
+    if (pl.length > 1) { var r0 = Math.floor(t * total) % cyc, acc = 0; for (si = 0; si < pl.length; si++) { acc += Math.max(1, pl[si].n); if (r0 < acc) break; } if (si >= pl.length) si = pl.length - 1; }
+    var tg = hsl[si], l2 = Math.max(0.04, Math.min(0.96, ls[k] - lM + tg[2])), o = fromHsl(tg[0], tg[1], l2);
+    col[k] = pack(o[0], o[1], o[2]);
+    var pi = idxs[k] * 4, lum = 0.3 * px[pi] + 0.59 * px[pi + 1] + 0.11 * px[pi + 2], gv = Math.min(235, Math.round(lum * 0.42 + 125));
+    gry[k] = pack(gv, gv, gv);
+  }
+  var out = cx.createImageData(w, hgt); out.data.set(px);
+  return { w: w, h: hgt, c: c, cx: cx, src: new Uint8ClampedArray(px), out: out, u32: new Uint32Array(out.data.buffer), idxs: Int32Array.from(idxs), ts: ts, col: col, gry: gry, hue: hue, count: m };
+}
+function sigOf(p) { var x = X(p); return JSON.stringify([planOf(p), x.picDir, x.picHue, p.rows ? p.rows.length : 0]); }
+function getPrep(p) {
+  var x = X(p); if (!x.pic) return Promise.resolve(null);
+  if (!p.rows) expand(p);
+  var e = PIC[p.id] || (PIC[p.id] = {}), sig = sigOf(p);
+  if (e.d && e.sig === sig) return Promise.resolve(e.d);
+  var imP = e.im ? Promise.resolve(e.im) : fileGet(picId(p)).then(function (rec) { return rec && rec.blob ? loadImg(rec.blob) : null; });
+  return imP.then(function (im) { if (!im) return null; e.im = im; e.d = prep(p, im); e.sig = sig; return e.d; });
+}
+function drawPrep(p, d, canvas) {
+  var x = X(p), total = p.rows.length, f = x.full ? 1 : Math.min(1, p.progress.idx / total), k;
+  for (k = 0; k < d.idxs.length; k++) d.u32[d.idxs[k]] = d.ts[k] <= f ? d.col[k] : d.gry[k];
+  if (canvas.width !== d.w) { canvas.width = d.w; canvas.height = d.h; }
+  canvas.getContext("2d").putImageData(d.out, 0, 0);
+  var t = h("canvas"); t.width = 260; t.height = Math.round(260 * d.h / d.w); t.getContext("2d").drawImage(canvas, 0, 0, t.width, t.height);
+  p._picUrl = t.toDataURL("image/jpeg", 0.7);
+}
+function paintPic(p, canvas) { return getPrep(p).then(function (d) { if (d && cur === p) drawPrep(p, d, canvas); return d; }); }
+
+/* the picture on the project screen, project list and archive */
+var baseSvg5 = progressSvg;
+progressSvg = function (p) { var x = X(p); return x.picOn && x.pic && p._picUrl ? '<img class="pp" alt="" src="' + p._picUrl + '">' : baseSvg5(p); };
+var picCanvas = h("canvas", { "class": "pcv", "aria-label": "Pattern photo, colored in as you knit" });
+var baseRel5 = renderExtrasLive;
+renderExtrasLive = function () {
+  baseRel5();
+  if (!cur) return;
+  var x = X(cur), sv = progPic.querySelector("svg, img.pp"), p = cur;
+  if (x.picOn && x.pic) {
+    if (sv) sv.replaceWith(picCanvas);
+    paintPic(p, picCanvas);
+  }
+};
+var baseHome5 = renderHome;
+renderHome = function () {
+  baseHome5();
+  var need = projects.filter(function (p) { return X(p).picOn && X(p).pic && !p._picUrl; });
+  if (!need.length) return;
+  Promise.all(need.map(function (p) { return getPrep(p).then(function (d) { if (d) drawPrep(p, d, h("canvas")); }); })).then(function () { if (!cur) renderHome(); });
+};
+var baseDel5 = dbDel;
+dbDel = function (id) { delete PIC[id]; return fileDelete(id + ":pic").catch(function () {}).then(function () { return baseDel5(id); }); };
+
+/* photo controls inside Colors and mock-up */
+var DIRS = [["lr", "Left to right"], ["rl", "Right to left"], ["tb", "Top to bottom"], ["bt", "Bottom to top"]];
+var baseColors5 = paintColors;
+paintColors = function () {
+  baseColors5();
+  var p = cur; if (!p) return;
+  var x = X(p), wrap = h("div", { "class": "card" });
+  wrap.appendChild(h("h2", { text: "Pattern photo" }));
+  wrap.appendChild(h("p", { "class": "hint", text: "Add a photo of the finished piece, like the one in your pattern. The yarn in the photo turns your colors as you knit. The photo stays on this phone." }));
+  var pick = h("input", { type: "file", accept: "image/*", on: { change: function () {
+    var f = pick.files[0]; if (!f) return;
+    shrinkTo(f, 900).then(function (blob) {
+      if (!blob) return;
+      filePut({ id: picId(p), blob: blob }).then(function () { x.pic = picId(p); x.picOn = true; delete x.picHue; delete PIC[p.id]; p._picUrl = null; saveSoon(); paintColors(); renderExtrasLive(); flashSaved(true); }, function () { flashSaved(false); });
+    });
+  } } });
+  wrap.appendChild(h("div", { "class": "row sp" }, [h("label", { "class": "btn2 primary" }, [x.pic ? "Replace photo" : "Add a photo", pick])]));
+  if (x.pic) {
+    var on = h("input", { type: "checkbox", on: { change: function () { x.picOn = on.checked; saveSoon(); renderExtrasLive(); paintColors(); } } }); on.checked = !!x.picOn;
+    wrap.appendChild(h("label", { "class": "chk" }, [on, h("span", { text: "Use the photo as my picture" })]));
+    var dir = h("select", { "aria-label": "Fill direction", on: { change: function () { x.picDir = dir.value; saveSoon(); renderExtrasLive(); paintColors(); } } }, DIRS.map(function (d) { return h("option", { value: d[0], text: d[1] }); }));
+    dir.value = x.picDir || "lr";
+    wrap.appendChild(field("Color fills", dir));
+    var cv = h("canvas", { "class": "pcv", "aria-label": "Pattern photo. Tap the yarn to choose what gets recolored." });
+    wrap.appendChild(cv);
+    var note = h("p", { "class": "hint", text: "Tap the yarn in the photo if the wrong part changed color." });
+    wrap.appendChild(note);
+    paintPic(p, cv).then(function (d) { if (d && !d.count) note.textContent = "I could not find the yarn. Tap it in the photo."; });
+    cv.addEventListener("click", function (ev) {
+      getPrep(p).then(function (d) {
+        if (!d) return;
+        var r = cv.getBoundingClientRect(), cx0 = Math.round((ev.clientX - r.left) / r.width * d.w), cy0 = Math.round((ev.clientY - r.top) / r.height * d.h), sr = 0, sg = 0, sb = 0, c = 0, a, b2;
+        for (a = -3; a <= 3; a++) for (b2 = -3; b2 <= 3; b2++) { var xx = cx0 + a, yy = cy0 + b2; if (xx >= 0 && yy >= 0 && xx < d.w && yy < d.h) { var o = (yy * d.w + xx) * 4; sr += d.src[o]; sg += d.src[o + 1]; sb += d.src[o + 2]; c++; } }
+        var q = toHsl(sr / c, sg / c, sb / c);
+        if (q[1] < 0.3) { note.textContent = "That spot is not a strong color. Tap the brightest part of the yarn."; return; }
+        x.picHue = q[0]; saveSoon(); paintColors(); renderExtrasLive();
+      });
+    });
+    wrap.appendChild(h("div", { "class": "row sp" }, [btn("Remove photo", function () {
+      if (!confirm("Remove the photo?")) return;
+      fileDelete(picId(p)); delete PIC[p.id]; p._picUrl = null; delete x.pic; delete x.picOn; delete x.picHue; saveSoon(); paintColors(); renderExtrasLive();
+    }, "danger")]));
+  }
+  colorBox.appendChild(wrap);
+};
