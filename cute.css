@@ -308,3 +308,14 @@ html body .fincard .item > span:first-child { font-size: 14px; }
 .bknote .bkt { flex: 1 1 160px; font-size: 13px; line-height: 1.35; }
 html body .bknote .btn2 { min-height: 36px; }
 .bkline { margin-top: 2px; }
+
+/* Keep screen on, and the gauge answer */
+html body .wakechk { margin: 0 0 0 auto; font-size: 13px; align-items: center; gap: 8px; }
+html body .wakechk input { width: 20px; height: 20px; margin: 0; }
+html body #proj .top { align-items: center; }
+html body .gcard { margin-top: -4px; }
+html body .gcard .scr[hidden] { display: none; }
+.gfield { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.gfield .hint { margin: 0; }
+html body .gfield input { appearance: textfield; -moz-appearance: textfield; margin: 0; }
+html body .gfield input::-webkit-outer-spin-button, html body .gfield input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
