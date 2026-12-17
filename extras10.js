@@ -65,4 +65,17 @@ paintHome = function () {
   var t = TT[tab] || ["", ""]; titleEl.querySelector(".pt1").textContent = t[0]; titleEl.querySelector(".pt2").textContent = t[1];
   titleEl.hidden = !sub;
 };
+
+/* Archive cards: add an Open button next to Move back, like the mock-up */
+var baseArch10 = paintArchive;
+paintArchive = function () {
+  baseArch10();
+  Array.prototype.forEach.call(panes.archive.querySelectorAll(".aitem"), function (c) {
+    if (c.querySelector(".aopenbtn")) return;
+    var open = c.querySelector(".aopen"), back = c.querySelector(".btn2"); if (!open || !back) return;
+    var row = h("div", { "class": "arow" }, []);
+    var ob = btn("Open", function () { open.click(); }); ob.className += " aopenbtn";
+    c.insertBefore(row, back); row.appendChild(ob); row.appendChild(back);
+  });
+};
 })();
