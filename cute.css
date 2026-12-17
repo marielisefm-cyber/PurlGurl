@@ -9,7 +9,7 @@
   --display: "Corben", Georgia, serif; --body: "Helvetica Neue", Helvetica, Arial, sans-serif; --script: "Reenie Beanie", cursive;
   color-scheme: light;
 }
-body { background-color: var(--bg); background-image: linear-gradient(rgba(255,253,231,.86), rgba(255,253,231,.86)), url(plaid.png); background-size: auto, 156px 78px; font-family: var(--body); }
+body { background-color: var(--bg); background-image: linear-gradient(rgba(255,253,231,.92), rgba(255,253,231,.92)), url(plaid.png); background-size: auto, 156px 78px; font-family: var(--body); }
 h1, h2, .big, .stnum, .nm, .pill, #done, .bigbtn b { font-family: var(--display); }
 .hint, .meta, .sub { font-weight: 300; }
 .hero p { font-family: var(--script); font-size: 26px; line-height: 1; letter-spacing: .01em; }
@@ -106,3 +106,35 @@ ol.steps { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: 
 
 #plist button.pcard:nth-child(even) .pic { background: var(--sky); }
 #plist button.pcard:nth-child(3n) .pic { background: var(--sun); }
+
+/* ===== Flat editorial look (brand board): sharp rectangles, no shadows, tracked small caps ===== */
+html body .card, html body details, html body #plist button, html body .float, html body .tipbox, html body .ptiles div, html body .bcol, html body .bcard, html body .pitem, html body .reminder, html body .pcv, html body .finpic, html body .thumb, html body .photos img, html body .counter, html body .tile, html body #plist .pic, html body .apic, html body .sheet .scroll canvas, html body .sheet .scroll img { border-radius: 0 !important; box-shadow: none !important; }
+html body .card, html body details, html body #plist button, html body .float, html body .ptiles div, html body .bcol, html body .pitem { border: 1px solid var(--line) !important; }
+html body .pcv, html body .finpic { border-width: 1px !important; }
+html body .btn2, html body #back, html body #done, html body input[type=text], html body input[type=number], html body input[type=date], html body textarea, html body select, html body ul.secs button, html body .bigbtn, html body .pill, html body .badge, html body #plist .badge, html body .tagp { border-radius: 0 !important; box-shadow: none !important; }
+html body .btn2, html body #back, html body #done, html body .bigbtn { text-transform: uppercase; letter-spacing: .14em; font-family: var(--body); font-weight: 500; font-size: 12px; }
+html body .bigbtn b { font-family: var(--body); font-size: 13px; letter-spacing: .14em; font-weight: 500; text-transform: uppercase; }
+html body .bigbtn span { font-size: 11px; letter-spacing: .08em; }
+html body .btn2 { border-width: 1px; min-height: 44px; }
+html body .btn2.primary, html body #done, html body .bigbtn { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+html body .pill, html body #plist .badge, html body .tagp { text-transform: uppercase; letter-spacing: .14em; font-size: 10px; font-weight: 500; background: var(--wine); color: var(--bg); border: 0; padding: 4px 8px; font-family: var(--body); }
+html body .pill.ws { background: var(--pink); color: var(--wine); border: 0; }
+html body .tile { padding: 12px 10px; text-align: left; }
+html body .tile b { font-family: var(--display); font-size: 26px; font-weight: 400; }
+html body .tile span { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+html body .tabs { background: none; border: 0; border-bottom: 1px solid var(--wine); border-radius: 0; padding: 0; gap: 0; }
+html body .tabs button { border-radius: 0; background: none; text-transform: uppercase; letter-spacing: .06em; font-size: 10px; font-weight: 400; min-height: 40px; border-bottom: 3px solid transparent; }
+html body .tabs button[aria-selected="true"] { background: none; color: var(--wine); border-bottom-color: var(--accent); }
+html body .seg { background: none; border: 0; border-radius: 0; padding: 0; gap: 18px; justify-content: flex-end; }
+html body .seg button { background: none; border: 0; border-radius: 0; color: var(--wine); text-transform: uppercase; letter-spacing: .14em; font-size: 11px; font-weight: 400; border-bottom: 2px solid transparent; min-height: 36px; padding: 0 2px; }
+html body .seg button[aria-selected="true"] { background: none; color: var(--wine); border-bottom-color: var(--accent); }
+html body h2, html body summary { font-family: var(--display); font-weight: 400; }
+html body summary { text-transform: none; letter-spacing: .02em; }
+html body .bar { height: 8px; border-radius: 0; background: #eadfbf; } html body .bar i { border-radius: 0; }
+html body .hint, html body .meta { text-transform: none; }
+html body .hero > div, html body .hero svg { border-radius: 0; }
+html body .counter b { font-family: var(--display); font-weight: 400; }
+html body .bars i { border-radius: 0; }
+html body .actions { border-top: 1px solid var(--line); }
+html body .tipbox { border: 1px solid var(--wine); }
+html body .ring { box-shadow: none; }
