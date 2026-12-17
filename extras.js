@@ -1,9 +1,9 @@
 "use strict";
 /* Extra features. Everything is saved on this phone, next to the existing projects. */
 var NAME = "Mari";
-var MASCOT = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M70 80q20 12 24-4" fill="none" stroke="#b95f7d" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="56" r="36" fill="#e9adca"/><g fill="none" stroke="#b95f7d" stroke-width="2.5" stroke-linecap="round"><path d="M18 40q28-18 58 0M15 52q10-9 20-11M64 82q14-9 18-24M22 77q22 18 40 8"/></g><path d="M48 21C34 4 22 16 30 24q8 5 18-3q10 8 18 3c8-8-4-20-18-3z" fill="#919150"/><circle cx="48" cy="21" r="5" fill="#3e4827"/><g fill="none" stroke="#3f1521" stroke-width="3" stroke-linecap="round"><path d="M31 56q5-6 10 0M55 56q5-6 10 0M42 66q6 6 12 0"/></g><g fill="#b95f7d" opacity=".55"><circle cx="29" cy="66" r="5"/><circle cx="67" cy="66" r="5"/></g></svg>';
+var MASCOT = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M70 80q20 12 24-4" fill="none" stroke="#6182e4" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="56" r="36" fill="#eb88b1"/><g fill="none" stroke="#6182e4" stroke-width="2.5" stroke-linecap="round"><path d="M18 40q28-18 58 0M15 52q10-9 20-11M64 82q14-9 18-24M22 77q22 18 40 8"/></g><path d="M48 21C34 4 22 16 30 24q8 5 18-3q10 8 18 3c8-8-4-20-18-3z" fill="#e6c433"/><circle cx="48" cy="21" r="5" fill="#482521"/><g fill="none" stroke="#482521" stroke-width="3" stroke-linecap="round"><path d="M31 56q5-6 10 0M55 56q5-6 10 0M42 66q6 6 12 0"/></g><g fill="#6182e4" opacity=".55"><circle cx="29" cy="66" r="5"/><circle cx="67" cy="66" r="5"/></g></svg>';
 var STATUS = ["Not started", "In progress", "On hold", "Done", "Frogged"];
-var YARN = ["#e9adca", "#b95f7d", "#3f1521", "#3e4827", "#919150", "#fffafc"];
+var YARN = ["#eb88b1", "#6182e4", "#482521", "#482521", "#e6c433", "#fffafc"];
 
 function h(tag, attrs, kids) {
   var e = document.createElement(tag);
@@ -149,7 +149,7 @@ function paintYarn() {
       btn("+", function () { y.n++; saveStash(); }),
       btn("×", function () { if (confirm("Remove " + y.name + "?")) { stash.items.splice(stash.items.indexOf(y), 1); saveStash(); } }, "danger")]));
   });
-  var name = input("text", "Brand and yarn"), color = input("text", "Color name"), weight = input("text", "Weight (DK, worsted)"), n = input("number", "Skeins"), hex = h("input", { type: "color", value: "#e9adca", "aria-label": "Swatch color" });
+  var name = input("text", "Brand and yarn"), color = input("text", "Color name"), weight = input("text", "Weight (DK, worsted)"), n = input("number", "Skeins"), hex = h("input", { type: "color", value: "#eb88b1", "aria-label": "Swatch color" });
   el.appendChild(h("div", { "class": "card" }, [h("h2", { text: "Add yarn" }), name, color, weight, h("div", { "class": "row" }, [n, hex]),
     btn("Add to stash", function () {
       if (!name.value.trim()) { name.focus(); return; }
@@ -214,15 +214,15 @@ function bandsOf(p) {
   else { var n = Math.min(12, total); for (i = 0; i < n; i++) list.push([Math.round(i * total / n), Math.round((i + 1) * total / n)]); }
   return list;
 }
-var SLIP = ["#2c4670", "#a9cde4", "#d6246e"], DEF = ["#741b38", "#b95f7d"];
+var SLIP = ["#2c4670", "#a9cde4", "#d6246e"], DEF = ["#741b38", "#6182e4"];
 function stripesOf(p) { var c = X(p).stripes; return Array.isArray(c) && c.length ? c : shapeOf(p) === "slipper" ? SLIP : DEF; }
 function progressSvg(p) {
   var sh = SHAPES[shapeOf(p)], idx = p.progress.idx, bands = bandsOf(p), n = bands.length, bw = (sh.w - 32) / n, uid2 = "c" + Math.random().toString(36).slice(2, 6), out = "", i, cols = stripesOf(p);
   for (i = 0; i < n; i++) {
-    var x0 = 16 + i * bw, x1 = x0 + bw + 0.6, st = bands[i], fill = idx >= st[1] ? cols[i % Math.min(2, cols.length)] : idx >= st[0] ? "#919150" : "#fffafc";
-    out += '<path d="M' + x0 + ' 0Q' + (x0 + 7) + ' ' + sh.h / 2 + ' ' + x0 + ' ' + sh.h + 'L' + x1 + ' ' + sh.h + 'Q' + (x1 + 7) + ' ' + sh.h / 2 + ' ' + x1 + ' 0Z" fill="' + fill + '" stroke="#3f1521" stroke-opacity=".35" stroke-width="1.5"/>';
+    var x0 = 16 + i * bw, x1 = x0 + bw + 0.6, st = bands[i], fill = idx >= st[1] ? cols[i % Math.min(2, cols.length)] : idx >= st[0] ? "#e6c433" : "#fffafc";
+    out += '<path d="M' + x0 + ' 0Q' + (x0 + 7) + ' ' + sh.h / 2 + ' ' + x0 + ' ' + sh.h + 'L' + x1 + ' ' + sh.h + 'Q' + (x1 + 7) + ' ' + sh.h / 2 + ' ' + x1 + ' 0Z" fill="' + fill + '" stroke="#482521" stroke-opacity=".35" stroke-width="1.5"/>';
   }
-  return '<svg class="prog" viewBox="0 0 ' + sh.w + ' ' + sh.h + '" role="img" aria-label="Progress picture: ' + Math.round(idx / p.rows.length * 100) + ' percent colored in"><defs><clipPath id="' + uid2 + '"><path d="' + sh.d + '"/></clipPath></defs><g clip-path="url(#' + uid2 + ')">' + out + '</g><path d="' + sh.d + '" fill="none" stroke="#3f1521" stroke-width="5" stroke-linejoin="round"/>' + (sh.rim && cols.length > 2 && idx >= p.rows.length ? '<path d="' + sh.rim + '" fill="none" stroke="' + cols[2] + '" stroke-width="9" stroke-linecap="round"/>' : '') + '</svg>';
+  return '<svg class="prog" viewBox="0 0 ' + sh.w + ' ' + sh.h + '" role="img" aria-label="Progress picture: ' + Math.round(idx / p.rows.length * 100) + ' percent colored in"><defs><clipPath id="' + uid2 + '"><path d="' + sh.d + '"/></clipPath></defs><g clip-path="url(#' + uid2 + ')">' + out + '</g><path d="' + sh.d + '" fill="none" stroke="#482521" stroke-width="5" stroke-linejoin="round"/>' + (sh.rim && cols.length > 2 && idx >= p.rows.length ? '<path d="' + sh.rim + '" fill="none" stroke="' + cols[2] + '" stroke-width="9" stroke-linecap="round"/>' : '') + '</svg>';
 }
 var progPic = h("div", { "class": "progpic" });
 
@@ -512,7 +512,7 @@ importText = function (text) {
     var o = JSON.parse(text);
     if (o && o.format === "knit-backup") loadExtras().then(function () {
       (Array.isArray(o.stash) ? o.stash : []).slice(0, 500).forEach(function (y) {
-        if (y && y.id && !stash.items.some(function (q) { return q.id === y.id; })) stash.items.push({ id: String(y.id), name: String(y.name || "Yarn").slice(0, 80), color: String(y.color || "").slice(0, 80), weight: String(y.weight || "").slice(0, 80), n: Math.max(0, y.n | 0), hex: /^#[0-9a-f]{6}$/i.test(y.hex) ? y.hex : "#e9adca" });
+        if (y && y.id && !stash.items.some(function (q) { return q.id === y.id; })) stash.items.push({ id: String(y.id), name: String(y.name || "Yarn").slice(0, 80), color: String(y.color || "").slice(0, 80), weight: String(y.weight || "").slice(0, 80), n: Math.max(0, y.n | 0), hex: /^#[0-9a-f]{6}$/i.test(y.hex) ? y.hex : "#eb88b1" });
       });
       Object.keys(o.activity || {}).forEach(function (k) { var d = o.activity[k]; if (d && !activity.days[k]) activity.days[k] = { ms: +d.ms || 0, rows: +d.rows || 0, sessions: +d.sessions || 0 }; });
       return Promise.all([filePut(stash), filePut(activity)]).then(paintHome);

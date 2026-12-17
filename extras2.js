@@ -123,22 +123,22 @@ function recapBlob() {
   var t = totals(recapDays), W = 1080, H = 1350, c = h("canvas"), ctx;
   c.width = W; c.height = H; ctx = c.getContext("2d");
   var title = recapDays === 7 ? "Week recap" : recapDays === 30 ? "Month recap" : "Year recap";
-  return document.fonts.load("700 60px Fredoka").then(function () { return document.fonts.load("500 40px Fredoka"); }).then(function () {
-    ctx.fillStyle = "#f7e1ea"; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#efcbda"; for (var yy = 20; yy < H; yy += 44) for (var xx = 20; xx < W; xx += 44) { ctx.beginPath(); ctx.arc(xx, yy, 3, 0, 7); ctx.fill(); }
-    ctx.fillStyle = "#fffafc"; rr(ctx, 60, 60, W - 120, H - 120, 60); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = "#e9bfd0"; ctx.stroke();
-    ctx.fillStyle = "#3f1521"; ctx.textAlign = "center"; ctx.font = "700 92px Fredoka, sans-serif"; ctx.fillText(title, W / 2, 400);
-    ctx.fillStyle = "#7a4a5b"; ctx.font = "500 40px Fredoka, sans-serif"; ctx.fillText(nice(daysAgo(recapDays - 1)) + " to " + nice(daysAgo(0)), W / 2, 465);
-    var knit = t.list.filter(function (d) { return d.ms || d.rows || d.sessions; }).length, tiles = [[dur(t.ms), "knitting", "#e9adca"], [String(t.rows), "rows", "#d9d9ae"], [String(knit), knit === 1 ? "day" : "days", "#f8dbe7"]];
+  return document.fonts.load("700 60px Corben").then(function () { return document.fonts.load("400 40px Corben"); }).then(function () {
+    ctx.fillStyle = "#fffde7"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#b8e5ec"; for (var yy = 20; yy < H; yy += 44) for (var xx = 20; xx < W; xx += 44) { ctx.beginPath(); ctx.arc(xx, yy, 3, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#fffef6"; rr(ctx, 60, 60, W - 120, H - 120, 60); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = "#e2d3b0"; ctx.stroke();
+    ctx.fillStyle = "#482521"; ctx.textAlign = "center"; ctx.font = "700 92px Corben, Georgia, serif"; ctx.fillText(title, W / 2, 400);
+    ctx.fillStyle = "#7b5a52"; ctx.font = "400 40px 'Helvetica Neue', Helvetica, Arial, sans-serif"; ctx.fillText(nice(daysAgo(recapDays - 1)) + " to " + nice(daysAgo(0)), W / 2, 465);
+    var knit = t.list.filter(function (d) { return d.ms || d.rows || d.sessions; }).length, tiles = [[dur(t.ms), "knitting", "#eb88b1"], [String(t.rows), "rows", "#b8e5ec"], [String(knit), knit === 1 ? "day" : "days", "#fbe3ee"]];
     tiles.forEach(function (tl, i) {
       var x0 = 110 + i * 295; ctx.fillStyle = tl[2]; rr(ctx, x0, 520, 270, 200, 40); ctx.fill();
-      ctx.fillStyle = "#3f1521"; ctx.font = "700 70px Fredoka, sans-serif"; ctx.fillText(tl[0], x0 + 135, 625); ctx.font = "500 36px Fredoka, sans-serif"; ctx.fillText(tl[1], x0 + 135, 680);
+      ctx.fillStyle = "#482521"; ctx.font = "700 70px Corben, Georgia, serif"; ctx.fillText(tl[0], x0 + 135, 625); ctx.font = "400 36px 'Helvetica Neue', Helvetica, Arial, sans-serif"; ctx.fillText(tl[1], x0 + 135, 680);
     });
     var list = t.list, max = Math.max.apply(null, list.map(function (d) { return d.ms; }).concat(1));
     if (recapDays === 365) { var wk = []; for (var i = 0; i < 365; i += 7) wk.push({ ms: list.slice(i, i + 7).reduce(function (a, d) { return a + d.ms; }, 0) }); list = wk; max = Math.max.apply(null, list.map(function (d) { return d.ms; }).concat(1)); }
-    var bwid = 840 / list.length; ctx.fillStyle = "#b95f7d";
+    var bwid = 840 / list.length; ctx.fillStyle = "#6182e4";
     list.forEach(function (d, i) { var bh = Math.max(6, d.ms / max * 260); rr(ctx, 120 + i * bwid + 2, 1040 - bh, Math.max(4, bwid - 4), bh, Math.min(10, bwid / 2)); ctx.fill(); });
-    ctx.fillStyle = "#3f1521"; ctx.font = "700 54px Fredoka, sans-serif"; ctx.fillText("PurlGurl", W / 2, 1180);
+    ctx.fillStyle = "#482521"; ctx.font = "700 54px Corben, Georgia, serif"; ctx.fillText("PurlGurl", W / 2, 1180);
     var svg = MASCOT.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" ');
     return new Promise(function (res) {
       var im = new Image(); im.onload = function () { ctx.drawImage(im, W / 2 - 100, 130, 200, 200); res(); }; im.onerror = res;
