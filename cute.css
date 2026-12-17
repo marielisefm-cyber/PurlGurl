@@ -138,3 +138,9 @@ html body .bars i { border-radius: 0; }
 html body .actions { border-top: 1px solid var(--line); }
 html body .tipbox { border: 1px solid var(--wine); }
 html body .ring { box-shadow: none; }
+html body .card.cont { background: var(--wine) !important; color: var(--bg); border-color: var(--wine) !important; padding: 16px; }
+html body .card.cont::before { content: "On the hook"; display: block; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--sky); }
+html body .card.cont .pinfo b { color: var(--bg); font-family: var(--display); font-weight: 400; font-size: 20px; }
+html body .card.cont .sub { color: #e6d7ba; }
+html body .card.cont .ring { color: var(--bg); background: radial-gradient(var(--wine) 58%, transparent 60%), conic-gradient(var(--sun) calc(var(--p) * 1%), rgba(255,253,231,.22) 0); }
+html body .card.cont .bigbtn { background: var(--accent); border-color: var(--accent); }
