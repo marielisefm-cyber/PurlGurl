@@ -29,11 +29,56 @@ function pack(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
 function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
 function hueDist(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
 
+
+/* line drawings (like a pattern schematic): fill each enclosed shape; a hooded scarf's parts are filled in knitting order */
+function prepLine(p, im, w, hgt, c, cx, src, px) {
+  var n = w * hgt, i, lab = new Int32Array(n), stack = new Int32Array(n), comps = [], id = 0, sp, q, x0, y0;
+  for (i = 0; i < n; i++) {
+    if (lab[i] || (0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2]) < 140) continue;
+    id++; var size = 0, miny = hgt, maxy = 0, border = false; sp = 0; stack[sp++] = i; lab[i] = id;
+    while (sp) {
+      q = stack[--sp]; size++; x0 = q % w; y0 = (q - x0) / w;
+      if (y0 < miny) miny = y0; if (y0 > maxy) maxy = y0; if (x0 === 0 || y0 === 0 || x0 === w - 1 || y0 === hgt - 1) border = true;
+      var nb = [x0 > 0 ? q - 1 : -1, x0 < w - 1 ? q + 1 : -1, y0 > 0 ? q - w : -1, y0 < hgt - 1 ? q + w : -1];
+      for (var z = 0; z < 4; z++) { var m2 = nb[z]; if (m2 >= 0 && !lab[m2] && (0.3 * px[m2 * 4] + 0.59 * px[m2 * 4 + 1] + 0.11 * px[m2 * 4 + 2]) >= 140) { lab[m2] = id; stack[sp++] = m2; } }
+    }
+    comps.push({ id: id, size: size, miny: miny, maxy: maxy, border: border });
+  }
+  var parts = comps.filter(function (k) { return !k.border && k.size > n * 0.003; }).sort(function (a, b) { return b.size - a.size; });
+  var total = p.rows.length, pl = planOf(p), cyc = pl.reduce(function (a, s) { return a + Math.max(1, s.n); }, 0), hsl = pl.map(function (s) { var r = hexRgb(s.c); return toHsl(r[0], r[1], r[2]); });
+  var rng = {}, k;
+  if (parts.length === 4) {
+    var hr = hoodRange(p), a = hr[0], b = hr[1], g = parts[2].size / (parts[2].size + parts[3].size);
+    rng[parts[0].id] = [a, b, "bt"]; rng[parts[1].id] = [b, 1, "tb"]; rng[parts[2].id] = [0, a * g, "bt"]; rng[parts[3].id] = [a * g, a, "bt"];
+  } else {
+    var lo = 1e9, hi = -1e9; parts.forEach(function (k2) { if (k2.miny < lo) lo = k2.miny; if (k2.maxy > hi) hi = k2.maxy; });
+    parts.forEach(function (k2) { rng[k2.id] = [0, 1, "tb", lo, hi]; });
+  }
+  var info = {}; parts.forEach(function (k2) { info[k2.id] = k2; });
+  var idxs = [], ts = [];
+  for (i = 0; i < n; i++) {
+    var r = rng[lab[i]]; if (!r) continue;
+    var cm = info[lab[i]], y = Math.floor(i / w), lo2 = r[3] !== undefined ? r[3] : cm.miny, hi2 = r[4] !== undefined ? r[4] : cm.maxy, u = (y - lo2) / Math.max(1, hi2 - lo2);
+    if (r[2] === "bt") u = 1 - u;
+    idxs.push(i); ts.push(r[0] + Math.max(0, Math.min(1, u)) * (r[1] - r[0]));
+  }
+  var m = idxs.length, tsA = Float32Array.from(ts), col = new Uint32Array(m), gry = new Uint32Array(m), gp = pack(236, 232, 236);
+  for (k = 0; k < m; k++) {
+    var si = 0;
+    if (pl.length > 1) { var r0 = Math.floor(tsA[k] * total) % cyc, acc = 0; for (si = 0; si < pl.length; si++) { acc += Math.max(1, pl[si].n); if (r0 < acc) break; } if (si >= pl.length) si = pl.length - 1; }
+    var o = fromHsl(hsl[si][0], hsl[si][1], hsl[si][2]); col[k] = pack(o[0], o[1], o[2]); gry[k] = gp;
+  }
+  var out = cx.createImageData(w, hgt); out.data.set(px);
+  return { w: w, h: hgt, c: c, cx: cx, src: new Uint8ClampedArray(px), out: out, u32: new Uint32Array(out.data.buffer), idxs: Int32Array.from(idxs), ts: tsA, col: col, gry: gry, hue: 0, count: m, lineart: true };
+}
+
 /* find the yarn pixels (the strongest color in the photo, or the spot you tapped), and decide when each one counts as knitted */
 function prep(p, im) {
   var x = X(p), w = im.naturalWidth, hgt = im.naturalHeight, c = h("canvas"); c.width = w; c.height = hgt;
   var cx = c.getContext("2d", { willReadFrequently: true }); cx.drawImage(im, 0, 0);
   var src = cx.getImageData(0, 0, w, hgt), px = src.data, n = w * hgt, i, hue = x.picHue, minS = 0.4;
+  var sat = 0; for (i = 0; i < n; i += 7) { var q0 = toHsl(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); if (q0[1] > 0.4 && q0[2] > 0.12 && q0[2] < 0.9) sat++; }
+  if (sat < n / 7 * 0.005) return prepLine(p, im, w, hgt, c, cx, src, px);
   if (typeof hue !== "number") {
     var bins = new Float32Array(36), sums = new Float32Array(36);
     for (i = 0; i < n; i += 3) { var q = toHsl(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); if (q[1] > 0.4 && q[2] > 0.12 && q[2] < 0.9) { bins[Math.floor(q[0] / 10) % 36] += q[1]; sums[Math.floor(q[0] / 10) % 36] += q[1] * q[0]; } }
@@ -115,7 +160,7 @@ paintColors = function () {
   wrap.appendChild(h("p", { "class": "hint", text: "Add a photo of the finished piece, like the one in your pattern. The yarn in the photo turns your colors as you knit. The photo stays on this phone." }));
   var pick = h("input", { type: "file", accept: "image/*", on: { change: function () {
     var f = pick.files[0]; if (!f) return;
-    shrinkTo(f, 900).then(function (blob) {
+    shrinkTo(f, 1100).then(function (blob) {
       if (!blob) return;
       filePut({ id: picId(p), blob: blob }).then(function () { x.pic = picId(p); x.picOn = true; delete x.picHue; delete PIC[p.id]; p._picUrl = null; saveSoon(); paintColors(); renderExtrasLive(); flashSaved(true); }, function () { flashSaved(false); });
     });
@@ -131,7 +176,7 @@ paintColors = function () {
     wrap.appendChild(cv);
     var note = h("p", { "class": "hint", text: "Tap the yarn in the photo if the wrong part changed color." });
     wrap.appendChild(note);
-    paintPic(p, cv).then(function (d) { if (d && !d.count) note.textContent = "I could not find the yarn. Tap it in the photo."; });
+    paintPic(p, cv).then(function (d) { if (d && d.lineart) note.textContent = "This is a drawing, so each part of it fills in as you knit that part of the pattern."; else if (d && !d.count) note.textContent = "I could not find the yarn. Tap it in the photo."; });
     cv.addEventListener("click", function (ev) {
       getPrep(p).then(function (d) {
         if (!d) return;
