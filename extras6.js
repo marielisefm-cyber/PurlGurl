@@ -6,3 +6,5 @@ hideEl($("moreTools"));
 hideEl(typeof timerBtn !== "undefined" ? timerBtn : null);
 Array.prototype.slice.call(openBox.children).forEach(function (b) { if (b.textContent.trim() === "Color chart") hideEl(b); });
 hideEl(repRow); hideEl(reminder);
+Array.prototype.slice.call(document.querySelectorAll("#proj details > summary")).forEach(function (s) { if (/^(History|Stitch key)$/.test(s.textContent.trim())) hideEl(s.parentNode); });
+["bkOne", "bkOneText", "bkOneCopy", "bkOneMsg"].forEach(function (id) { hideEl($(id)); });
