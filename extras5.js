@@ -52,7 +52,7 @@ function footInfo(p) {
     var kind = /heel/i.test(sc.name) ? "heel" : /sole/i.test(sc.name) ? "sole" : /top/i.test(sc.name) ? "top" : null; if (kind) wn[kind] += sc.rows.length;
   });
   if (!wins.length) return { a: 0, b: p.rows.length, heel: 0, top: 0, sole: 0, key: "" };
-  var cur = wins.filter(function (q) { return idx < q.b; })[0] || wins[wins.length - 1];
+  var cur = wins.filter(function (q, i) { return idx < q.b + (i < wins.length - 1 ? 1 : 0); })[0] || wins[wins.length - 1];
   return cur;
 }
 function footFrac(p) { var f = footInfo(p), i = p.progress.idx; return i >= f.b ? 1 : Math.max(0, (i - f.a) / Math.max(1, f.b - f.a)); }
