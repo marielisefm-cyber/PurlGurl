@@ -1,6 +1,6 @@
 "use strict";
 /* Mock-up picture: colored by your own stripe plan, and it follows the exact row you are on. */
-SHAPES.hood.name = "Hooded scarf";
+SHAPES.hood.name = "Hooded scarf (shaped by stitches)"; SHAPES.scarf.name = "Scarf (shaped by stitches)";
 function clampN(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
 function planOf(p) {
   var x = X(p);
@@ -20,11 +20,28 @@ function hoodRange(p) {
   var end = b >= 0 ? p.starts[b] : p.starts[e] + s[e].rows.length;
   return [p.starts[a] / total, Math.max(end, p.starts[a] + 1) / total];
 }
+/* outline drawn from the pattern's own stitch counts: thin at the tips, wide where the stitches are */
+function profileD(p, sh) {
+  var total = p.rows.length, vals = [], last = null, known = 0, i, max = 1;
+  for (i = 0; i < total; i++) { var s = p.rows[i].s; if (s !== null && s > 0) { last = s; known++; } vals.push(last); }
+  if (known < total * 0.4) return null;
+  var first = vals.filter(function (v) { return v !== null; })[0];
+  vals = vals.map(function (v) { return v === null ? first : v; });
+  vals.forEach(function (v) { if (v > max) max = v; });
+  var N = Math.min(total, 160), top = [], bot = [], j, X0 = 16, W = sh.w - 32, cy = 75;
+  for (j = 0; j < N; j++) {
+    var hh = Math.max(9, vals[Math.round(j * (total - 1) / Math.max(1, N - 1))] / max * 112), x = (X0 + j / Math.max(1, N - 1) * W).toFixed(1);
+    top.push(x + " " + (cy - hh / 2).toFixed(1)); bot.unshift(x + " " + (cy + hh / 2).toFixed(1));
+  }
+  return "M" + top.join("L") + "L" + bot.join("L") + "Z";
+}
 progressSvg = function (p) {
   if (!p.rows) expand(p);
   var key = shapeOf(p), sh = SHAPES[key], total = p.rows.length, idx = Math.min(p.progress.idx, total), x = X(p);
   var X0 = 16, W = sh.w - 32, d = sh.d, id = "c" + Math.random().toString(36).slice(2, 6), out = "", pl = planOf(p), i, r;
-  if (key === "hood") {
+  var pd = (key === "hood" || key === "scarf") ? profileD(p, sh) : null;
+  if (pd) d = pd;
+  else if (key === "hood") {
     var hr = hoodRange(p), xa = (X0 + hr[0] * W).toFixed(1), xb = (X0 + hr[1] * W).toFixed(1), m = ((+xa + +xb) / 2).toFixed(1), k = ((xb - xa) * 0.22).toFixed(1);
     d = "M16 92Q16 82 28 82L" + xa + " 82C" + xa + " 40 " + (+xa + +k) + " 14 " + m + " 14C" + (xb - k) + " 14 " + xb + " 40 " + xb + " 82L332 82Q344 82 344 92L344 114Q344 124 332 124L28 124Q16 124 16 114Z";
   }
