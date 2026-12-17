@@ -176,3 +176,48 @@ html body #plist .sub { padding: 0; font-size: 12px; font-weight: 400; color: va
 html body .phead h2 { text-transform: none; color: var(--ink); letter-spacing: 0; font-size: 24px; }
 html body #plist li:nth-child(even) .pic { background: var(--sky); }
 html body #plist li:nth-child(odd) .pic { background: var(--pink); }
+
+/* Other tabs, like the mock-ups: slim ribbon + page title */
+.ptitle { display: flex; flex-direction: column; gap: 4px; margin: 18px 0 14px; }
+.ptitle[hidden] { display: none; }
+.ptitle .pt1 { font-family: var(--display); font-size: 30px; line-height: 1.05; }
+.ptitle .pt2 { font-size: 12px; font-weight: 300; }
+#home.subtab .hero2 .plaid { height: 34px; padding: 0; }
+#home.subtab .hero2 .hibox { display: none; }
+#home.subtab > .tiles { display: none; }
+#home.subtab .hero2 { margin-bottom: 0; }
+.ptiles > div { padding: 14px 14px 12px; }
+.ptiles > div:nth-child(1) { background: var(--pink); border: 0; }
+.ptiles > div:nth-child(2) { background: var(--sky); border: 0; }
+.ptiles > div:nth-child(3) { background: var(--sun); border: 0; }
+.ptiles b { font-family: var(--display); font-weight: 400; font-size: 28px; line-height: 1.05; }
+.ptiles span { text-transform: uppercase; letter-spacing: .14em; font-size: 10px; }
+.tagp { background: var(--sun) !important; color: var(--ink) !important; }
+.tagp.alt { background: var(--wine) !important; color: var(--bg) !important; }
+.patfile { align-items: center; flex-wrap: wrap; gap: 8px; }
+.patfile .hint { flex-basis: 100%; }
+label.btn2 input[type=file] { display: none; }
+#home.subtab .instr { background: var(--wine); color: var(--bg); padding: 16px 18px; margin: 12px 0 0; font-family: var(--display); font-size: 21px; line-height: 1.2; border-radius: 0; }
+#home[data-tab="recaps"] .pane > .row:first-child { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#home[data-tab="recaps"] .pane > .row:first-child .btn2 { width: 100%; }
+#home[data-tab="calc"] .card .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#home[data-tab="calc"] .card .row .btn2 { width: 100%; }
+#home[data-tab="calc"] .card .row .btn2:last-child { background: none; color: var(--ink); border: 1px solid var(--ink); }
+#home .card .tiles { margin: 6px 0 12px; }
+#home .card .tiles .tile { padding: 12px; }
+#home.subtab .instr:empty { display: none; }
+#home .row:has(> .btn2:nth-child(9)) { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#home .row:has(> .btn2:nth-child(9)) .btn2 { width: 100%; padding-left: 0; padding-right: 0; text-align: center; }
+
+/* Project counter, like the mock-up */
+html body #secName { font-weight: 400 !important; font-size: 32px !important; line-height: 1.05 !important; margin: 4px 0 12px !important; }
+html body #proj .bar { height: 6px; background: #e8dcc0; border-radius: 0; }
+html body #proj .bar i { background: var(--sun); border-radius: 0; }
+html body #proj .progpic { background: var(--pink); padding: 10px; display: flex; align-items: center; justify-content: center; }
+html body #proj .big { font-weight: 400 !important; font-size: 64px !important; letter-spacing: 0; line-height: 1; }
+html body #proj .big .of { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: 0; }
+html body #proj #instr { font-family: var(--display); font-weight: 400; font-size: 20px; line-height: 1.25; }
+html body #proj #markRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+html body #proj #markRow .btn2 { width: 100%; }
+html body #proj .progpic { flex-direction: column; align-items: stretch; gap: 8px; }
+html body #proj .progpic svg, html body #proj .progpic img { width: 100%; height: auto; max-height: 190px; }
