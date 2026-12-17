@@ -293,3 +293,11 @@ html body .patcard > .item > .pinfo { order: 1; flex: 1; min-width: 0; }
 html body .patcard > .item > .pinfo b { font-family: var(--display); font-weight: 400; font-size: 19px; line-height: 1.15; }
 html body .patcard > .item > .btn2 { order: 2; border: 0; background: none; color: var(--sun); font-size: 22px; min-width: 28px; min-height: auto; padding: 0; letter-spacing: 0; }
 html body .patcard > .item > .btn2.danger { order: 3; color: var(--muted); font-size: 16px; }
+
+/* Finished card, like the mock-up */
+html body .fincard h2 { text-transform: none; letter-spacing: 0; font-size: 22px; }
+html body .fincard .finempty { background: var(--sky); height: 230px; display: flex; align-items: center; justify-content: center; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin: 10px 0; }
+html body .fincard .finpic { border: 0; border-radius: 0; height: 230px; max-height: 230px; object-fit: cover; margin: 10px 0; }
+html body .fincard .finbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+html body .fincard .finbtns > * { width: 100%; margin: 0; }
+html body .fincard .item > span:first-child { font-size: 14px; }

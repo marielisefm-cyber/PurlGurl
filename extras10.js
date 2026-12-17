@@ -89,4 +89,63 @@ openProject = function () {
   try { moreSub.textContent = $("pName").textContent || ""; } catch (e) {}
   return r;
 };
+
+/* Finished card, like the mock-up: big photo panel, two plain buttons */
+var baseFin10 = fillFin;
+fillFin = function (box) {
+  baseFin10(box);
+  box.classList.add("fincard");
+  var p = cur; if (!p) return;
+  var x = X(p), hs = box.querySelectorAll("h2");
+  if (!x.finPic && hs[1] && hs[1].nextElementSibling) {
+    hs[1].nextElementSibling.appendChild(h("div", { "class": "finempty", text: "Your photo shows here" }));
+  }
+  var row = box.querySelector(".row.sp");
+  if (row && x.finPic) {
+    row.className = "row sp finbtns";
+    Array.prototype.forEach.call(row.children, function (el) { el.classList.remove("primary"); el.classList.remove("danger"); });
+  }
+};
+
+/* a pattern photo in the library becomes that project's picture */
+function libImgFor(p) {
+  if (!lib || !lib.pats || !p || !p.name) return null;
+  var q = p.name.toLowerCase(), hit = null;
+  lib.pats.forEach(function (pt) {
+    if (hit || !pt.file || String(pt.fileType || "").indexOf("image/") !== 0) return;
+    var n = String(pt.name || "").toLowerCase(); if (!n) return;
+    if (q.indexOf(n) >= 0 || n.indexOf(q) >= 0) hit = "patfile:" + pt.id;
+  });
+  return hit;
+}
+var picBusy = false;
+function autoPic() {
+  if (!libLoaded || picBusy) return;
+  var jobs = [];
+  projects.forEach(function (p) {
+    var x = X(p); if (x.pic) return;
+    var id = libImgFor(p); if (!id || x.autoPic === id) return;
+    x.autoPic = id;
+    jobs.push(fileGet(id).then(function (rec) {
+      if (!rec || !rec.blob) return false;
+      return filePut({ id: picId(p), blob: rec.blob }).then(function () {
+        x.pic = picId(p); x.picOn = true; delete x.picHue;
+        try { delete PIC[p.id]; } catch (e) {}
+        p._picUrl = null; return true;
+      }, function () { return false; });
+    }, function () { return false; }));
+  });
+  if (!jobs.length) return;
+  picBusy = true;
+  Promise.all(jobs).then(function (res) {
+    picBusy = false;
+    if (res.indexOf(true) < 0) return;
+    saveSoon();
+    try { paintColors(); } catch (e) {}
+    renderHome();
+  }, function () { picBusy = false; });
+}
+var basePaintY10 = paintYarn;
+paintYarn = function () { basePaintY10(); autoPic(); };
+loadLib().then(function () { autoPic(); }, function () {});
 })();
