@@ -321,3 +321,5 @@ html body .gfield input { appearance: textfield; -moz-appearance: textfield; mar
 html body .gfield input::-webkit-outer-spin-button, html body .gfield input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .addfin { padding: 0 14px; margin: 0 0 10px; }
 html body .addfin .btn2 { width: 100%; }
+.tracerow { flex-wrap: wrap; gap: 8px; align-items: center; }
+.tracerow .hint { flex-basis: 100%; margin: 0; }

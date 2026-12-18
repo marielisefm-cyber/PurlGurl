@@ -142,7 +142,7 @@ function autoPic() {
     if (res.indexOf(true) < 0) return;
     saveSoon();
     try { paintColors(); } catch (e) {}
-    renderHome();
+    if ($("proj").hidden) renderHome(); else { try { renderExtrasLive(); } catch (e) {} }
   }, function () { picBusy = false; });
 }
 var basePaintY10 = paintYarn;
