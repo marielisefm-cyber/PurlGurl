@@ -367,8 +367,18 @@ function dbPut(p) {
   });
 }
 function dbDel(id) { return tx("projects", "readwrite", function (s) { return s.delete(id); }).then(function () { return tx("files", "readwrite", function (s) { return s.delete(id); }); }); }
-function fileGet(id) { return tx("files", "readonly", function (s) { return s.get(id); }); }
-function filePut(rec) { return tx("files", "readwrite", function (s) { return s.put(rec); }); }
+/* The yarn stash, knitting stats and pattern library are each one saved list. If reading one fails,
+   the app is holding an empty stand-in, so saving it would wipe the real one: refuse until a read works. */
+var GUARDED = { "__stash": 1, "__activity": 1, "__library": 1 }, badReads = {};
+function fileGet(id) {
+  return tx("files", "readonly", function (s) { return s.get(id); }).then(
+    function (r) { delete badReads[id]; return r; },
+    function (e) { if (GUARDED[id]) badReads[id] = true; throw e; });
+}
+function filePut(rec) {
+  if (rec && badReads[rec.id]) return Promise.reject(new Error("Not saved: " + rec.id + " could not be read."));
+  return tx("files", "readwrite", function (s) { return s.put(rec); });
+}
 function fileDelete(id) { return tx("files", "readwrite", function (s) { return s.delete(id); }); }
 
 var saveOk = true, saveTimer = null, pending = false, cur = null, flashTimer = null;
@@ -752,11 +762,26 @@ function copyBox(box, msg) {
   try { navigator.clipboard.writeText(box.value).then(function () { msg.textContent = "Copied."; }, function () { msg.textContent = "Select the text and copy it."; }); }
   catch (e) { msg.textContent = "Select the text and copy it."; }
 }
-$("bkAll").addEventListener("click", function () {
-  flush().then(function () {
-    $("bkText").value = JSON.stringify({ format: "knit-backup", version: 1, projects: projects.map(toExport) });
-    $("bkText").hidden = false; $("bkCopy").hidden = false; $("bkMsg").textContent = "";
+/* The whole backup, built in one place: it waits until the current project, the yarn stash, the stats
+   and the pattern library have all been read, and refuses (rather than leaving something out) if one can't be. */
+function buildBackup() {
+  var wait = [flush()];
+  if (typeof loadExtras === "function") wait.push(loadExtras());
+  if (typeof loadLib === "function") wait.push(loadLib());
+  return Promise.all(wait).then(function () {
+    var bad = Object.keys(badReads);
+    if (bad.length) throw new Error("Could not read your " + bad.map(function (k) { return { __stash: "yarn stash", __activity: "knitting stats", __library: "pattern library" }[k]; }).join(" and ") + ", so no backup was made. Close PurlGurl completely, open it again, and try again.");
+    var o = { format: "knit-backup", version: 1, projects: projects.map(toExport) };
+    if (typeof stash !== "undefined") { o.stash = stash.items; o.activity = activity.days; o.tools = stash.tools || []; }
+    if (typeof lib !== "undefined") o.library = { pats: lib.pats, yd: lib.yd };
+    return JSON.stringify(o);
   });
+}
+$("bkAll").addEventListener("click", function () {
+  $("bkMsg").textContent = "Building your backup\u2026";
+  buildBackup().then(function (text) {
+    $("bkText").value = text; $("bkText").hidden = false; $("bkCopy").hidden = false; $("bkMsg").textContent = "";
+  }, function (e) { $("bkMsg").textContent = e.message; });
 });
 $("bkCopy").addEventListener("click", function () { copyBox($("bkText"), $("bkMsg")); });
 $("bkOne").addEventListener("click", function () {

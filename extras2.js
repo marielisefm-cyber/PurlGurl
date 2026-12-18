@@ -171,9 +171,6 @@ parseProject = function (o) {
   }
   return p;
 };
-$("bkAll").addEventListener("click", function () {
-  loadExtras().then(flush).then(function () { setTimeout(function () { var o = JSON.parse($("bkText").value); o.tools = stash.tools || []; $("bkText").value = JSON.stringify(o); }, 5); });
-});
 var baseImport2 = importText;
 importText = function (text) {
   try {

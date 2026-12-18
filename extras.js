@@ -31,7 +31,13 @@ function statusOf(p) { return X(p).status || (p.progress.idx >= p.data.sections.
 var activity = { id: "__activity", days: {}, last: 0 }, stash = { id: "__stash", items: [] };
 var extrasReady = null;
 function loadExtras() {
-  if (!extrasReady) extrasReady = Promise.all([fileGet("__activity"), fileGet("__stash")]).then(function (r) { if (r[0]) activity = r[0]; if (r[1]) stash = r[1]; }, function () {});
+  if (!extrasReady) {
+    var failed = false;
+    extrasReady = Promise.all([
+      fileGet("__activity").then(function (r) { if (r) activity = r; }, function () { failed = true; }),
+      fileGet("__stash").then(function (r) { if (r) stash = r; }, function () { failed = true; })
+    ]).then(function () { if (failed) extrasReady = null; });
+  }
   return extrasReady;
 }
 /* Time counts the gaps between your taps, up to 5 minutes each. A gap over 15 minutes starts a new session. */
@@ -501,12 +507,7 @@ parseProject = function (o) {
   }
   return p;
 };
-/* the all-projects backup also carries the yarn stash and activity */
-$("bkAll").addEventListener("click", function () {
-  loadExtras().then(flush).then(function () { setTimeout(function () {
-    var o = JSON.parse($("bkText").value); o.stash = stash.items; o.activity = activity.days; $("bkText").value = JSON.stringify(o);
-  }, 0); });
-});
+/* the all-projects backup (buildBackup in index.html) also carries the yarn stash and activity */
 var baseImport = importText;
 importText = function (text) {
   try {

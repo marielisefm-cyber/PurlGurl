@@ -29,7 +29,7 @@ function seg(items, value, pick) {
 /* ---------- pattern library and yarn yardages (saved on this phone) ---------- */
 var lib = { id: "__library", pats: [], yd: {} }, libReady = null, libLoaded = false;
 function loadLib() {
-  if (!libReady) libReady = fileGet("__library").then(function (r) { if (r) lib = r; lib.pats = lib.pats || []; lib.yd = lib.yd || {}; libLoaded = true; }, function () { libLoaded = true; });
+  if (!libReady) libReady = fileGet("__library").then(function (r) { if (r) lib = r; lib.pats = lib.pats || []; lib.yd = lib.yd || {}; libLoaded = true; }, function () { libLoaded = true; libReady = null; });
   return libReady;
 }
 function saveLib() { return filePut(lib).then(function () { flashSaved(true); }, function () { flashSaved(false); }); }
@@ -268,11 +268,6 @@ parseProject = function (o) {
   }
   return p;
 };
-$("bkAll").addEventListener("click", function () {
-  loadLib().then(function () { setTimeout(function () {
-    try { var o = JSON.parse($("bkText").value); o.library = { pats: lib.pats, yd: lib.yd }; $("bkText").value = JSON.stringify(o); } catch (e) {}
-  }, 40); });
-});
 var baseImport8 = importText;
 importText = function (text) {
   try {

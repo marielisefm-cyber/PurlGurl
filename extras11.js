@@ -11,23 +11,36 @@ function ago() { var m = lastBk(); if (!m) return "No backup saved yet"; var n =
 var det = $("bkAll").closest("details"), msg = $("bkMsg");
 var stale = function () { var m = lastBk(); return !m || daysOld(m) >= 14; };
 
-function writeFile() {
-  var text = $("bkText").value;
-  if (!text) { msg.textContent = "Could not build the backup. Try again."; return; }
-  var name = "PurlGurl backup " + stamp() + ".json", blob = new Blob([text], { type: "application/json" }), file = null;
-  try { file = new File([blob], name, { type: "application/json" }); } catch (e) {}
-  var done = function (what) { setBk(); paintNote(); paintLine(); msg.textContent = what; };
-  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title: name }).then(function () { done("Saved. Keep it in Files or iCloud."); },
-      function () { msg.textContent = "Not saved. Tap Save backup file again, then pick Save to Files."; });
-    return;
-  }
-  var url = URL.createObjectURL(blob), a = h("a", { href: url, download: name });
-  document.body.appendChild(a); a.click();
-  setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} URL.revokeObjectURL(url); }, 3000);
-  done("Saved to your files.");
+/* Two taps on purpose. Tap 1 builds the whole backup and checks it. Tap 2 opens the Share menu straight
+   from your tap: the iPhone only opens it properly when it comes directly from a tap, not after a wait. */
+var ready = null;
+function fileOf(r) { try { return new File([r.text], r.name, { type: "application/json" }); } catch (e) { return null; } }
+function canShareFile(f) { try { return !!(f && navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } }
+function done(what) { setBk(); paintNote(); paintLine(); msg.textContent = what; }
+function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+function saveFlow() {
+  ready = null; shareBtn.hidden = true; msg.textContent = "Building your backup\u2026";
+  buildBackup().then(function (text) {
+    var o = JSON.parse(text);
+    if (!o || o.format !== "knit-backup" || !Array.isArray(o.projects) || o.projects.length !== projects.length) throw new Error("The backup came out incomplete, so it was not saved. Try again.");
+    $("bkText").value = text; $("bkText").hidden = false; $("bkCopy").hidden = false;
+    ready = { text: text, name: "PurlGurl backup " + stamp() + ".json" };
+    var what = plural(o.projects.length, "project", "projects") + ", " + plural((o.stash || []).length, "yarn", "yarns") + ", " + plural(((o.library || {}).pats || []).length, "library pattern", "library patterns");
+    var f = fileOf(ready);
+    if (canShareFile(f)) { msg.textContent = "Backup ready: " + what + ". Now tap Save to Files, then pick Save to Files in the menu."; shareBtn.hidden = false; return; }
+    var url = URL.createObjectURL(new Blob([text], { type: "application/json" })), a = h("a", { href: url, download: ready.name });
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} URL.revokeObjectURL(url); }, 3000);
+    done("Saved to your files: " + what + ".");
+  }).catch(function (e) { msg.textContent = (e && e.message) || "Could not build the backup. Try again."; });
 }
-function saveFlow() { msg.textContent = "Building your backup\u2026"; $("bkAll").click(); setTimeout(writeFile, 500); }
+function shareNow() {
+  var f = ready && fileOf(ready);
+  if (!f) { saveFlow(); return; }
+  navigator.share({ files: [f] }).then(function () { shareBtn.hidden = true; done("Saved. Keep it in Files or iCloud."); },
+    function () { msg.textContent = "Not saved yet. Tap Save to Files again and pick Save to Files. If the menu comes up blank, tap Copy under the backup text and paste it into a note instead."; });
+}
+var shareBtn = btn("Save to Files", shareNow, "primary"); shareBtn.hidden = true;
 
 var line = h("p", { "class": "hint bkline" });
 function paintLine() { line.textContent = ago() + "."; }
@@ -35,7 +48,7 @@ var saveBtn = btn("Save backup file", saveFlow, "primary");
 (function () {
   var old = det.querySelector("p.hint");
   if (old) old.textContent = "Everything lives on this phone only. Save a backup file every couple of weeks and keep it in Files or iCloud. To restore it, open the file, copy the text and paste it into Import by pasting text. Pattern files and photos are not in the backup.";
-  det.insertBefore(h("div", { "class": "row sp" }, [saveBtn]), det.querySelector("p.hint").nextSibling);
+  det.insertBefore(h("div", { "class": "row sp" }, [saveBtn, shareBtn]), det.querySelector("p.hint").nextSibling);
   det.insertBefore(line, det.querySelector(".row.sp").nextSibling);
   paintLine();
 })();
