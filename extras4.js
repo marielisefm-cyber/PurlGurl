@@ -127,6 +127,7 @@ parseProject = function (o) {
     if (Array.isArray(s.plan)) x.plan = s.plan.slice(0, 20).filter(function (a) { return a && /^#[0-9a-f]{6}$/i.test(a.c) && isInt(a.n) && a.n >= 1 && a.n <= 2000; }).map(function (a) { return { c: a.c, n: a.n }; });
     if (!x.plan || !x.plan.length) delete x.plan;
     if (/^#[0-9a-f]{6}$/i.test(s.edge)) x.edge = s.edge;
+    if (/^#[0-9a-f]{6}$/i.test(s.sole)) x.sole = s.sole;
     if (s.full === true) x.full = true;
   }
   return p;
