@@ -270,9 +270,10 @@ parseProject = function (o) {
 };
 var baseImport8 = importText;
 importText = function (text) {
+  var work;
   try {
     var o = JSON.parse(text);
-    if (o && o.format === "knit-backup" && o.library && typeof o.library === "object") loadLib().then(function () {
+    if (o && o.format === "knit-backup" && o.library && typeof o.library === "object") work = loadLib().then(function () {
       (Array.isArray(o.library.pats) ? o.library.pats : []).slice(0, 500).forEach(function (q) {
         if (q && q.id && !lib.pats.some(function (z) { return z.id === q.id; })) lib.pats.push({ id: String(q.id).slice(0, 40), name: String(q.name || "Pattern").slice(0, 80), designer: String(q.designer || "").slice(0, 80), weight: String(q.weight || "").slice(0, 40), needle: +q.needle > 0 ? +q.needle : "", yd: Math.max(0, q.yd | 0), where: String(q.where || "").slice(0, 80), fav: !!q.fav, rating: Math.min(5, Math.max(0, q.rating | 0)) });
       });
@@ -280,6 +281,6 @@ importText = function (text) {
       return saveLib().then(function () { if (tab === "yarn") paintYarn(); });
     });
   } catch (e) {}
-  baseImport8(text);
+  return Promise.all([baseImport8(text), work]);
 };
 loadLib();

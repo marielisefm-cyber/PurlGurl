@@ -138,7 +138,7 @@ select.wheel { min-width: 190px; min-height: 48px; font-size: 18px; }
   <ul id="plist"></ul>
   <p class="hint" id="emptyHint" hidden>No projects yet. Send me a pattern in chat and I will make a project file for you. Then tap Import project file.</p>
   <div class="row">
-    <label class="btn2 primary" for="impFile">Import project file<input id="impFile" type="file" accept=".json,.knit,application/json,text/plain"></label>
+    <label class="btn2 primary" for="impFile">Import project file<input id="impFile" type="file" accept=".json,.knit,.zip,application/json,application/zip,text/plain"></label>
     <button class="btn2" id="newToggle" type="button">New simple counter</button>
   </div>
   <p class="hint" id="impMsg" role="status"></p>
@@ -366,6 +366,12 @@ function dbPut(p) {
     return s.put({ id: p.id, name: p.name, created: p.created, updated: Date.now(), data: p.data, progress: p.progress, undo: p.undo || null, x: p.x || null });
   });
 }
+/* saves a project without making it look freshly knitted */
+function dbPutAsIs(p) {
+  return tx("projects", "readwrite", function (s) {
+    return s.put({ id: p.id, name: p.name, created: p.created, updated: p.updated || p.created, data: p.data, progress: p.progress, undo: p.undo || null, x: p.x || null });
+  });
+}
 function dbDel(id) { return tx("projects", "readwrite", function (s) { return s.delete(id); }).then(function () { return tx("files", "readwrite", function (s) { return s.delete(id); }); }); }
 /* The yarn stash, knitting stats and pattern library are each one saved list. If reading one fails,
    the app is holding an empty stand-in, so saving it would wipe the real one: refuse until a read works. */
@@ -451,7 +457,7 @@ function toExport(p) {
   var rec = {}, marks = {};
   Object.keys(p.progress.rec).forEach(function (k) { rec[k] = p.progress.rec[k]; });
   Object.keys(p.progress.marks).forEach(function (k) { marks[k] = p.progress.marks[k]; });
-  var o = { format: "knit-project", version: 1, id: p.id, name: p.name, texts: p.data.texts, sections: p.data.sections.map(function (s) { return { name: s.name, note: s.note, startSide: s.startSide, rows: s.rows }; }), progress: { idx: p.progress.idx, rec: rec, marks: marks } };
+  var o = { format: "knit-project", version: 1, id: p.id, created: p.created, updated: p.updated || p.created, name: p.name, texts: p.data.texts, sections: p.data.sections.map(function (s) { return { name: s.name, note: s.note, startSide: s.startSide, rows: s.rows }; }), progress: { idx: p.progress.idx, rec: rec, marks: marks } };
   ["st", "stTarget", "stAuto", "stShow"].forEach(function (k) { if (p.progress[k] !== undefined && p.progress[k] !== null) o.progress[k] = p.progress[k]; });
   ["plain", "incText", "decText"].forEach(function (k) { if (p.data[k]) o[k] = p.data[k]; });
   return o;
@@ -745,6 +751,7 @@ function backupId(x) { return x && typeof x.id === "string" && /^p[a-z0-9]{6,30}
 function restoreBackup(list) {
   var sig = function (name, secs) { return JSON.stringify([name, (Array.isArray(secs) ? secs : []).map(function (s) { return s && s.name; })]); };
   var added = 0, kept = 0;
+  restoreBackup.ok = false;
   var say = function () {
     return [added || !kept ? "Restored " + plural(added, "project") + "." : "", kept ? (added ? "" : "Nothing to restore: ") + plural(kept, "project") + (kept === 1 ? " was" : " were") + " already on this phone and stayed as " + (kept === 1 ? "it was." : "they were.") : ""].filter(Boolean).join(" ");
   };
@@ -759,18 +766,25 @@ function restoreBackup(list) {
         var id = backupId(x), at;
         if (id) { if (ids[id]) { kept++; return; } }
         else if (x && (at = free.indexOf(sig(x.name, x.sections))) >= 0) { free.splice(at, 1); kept++; return; }
-        return addProject(x, id).then(function (p) { ids[p.id] = 1; added++; });
+        return addProject(x, id).then(function (p) {
+          ids[p.id] = 1; added++;
+          /* keep its real dates, so "On the hook" still shows what was knitted last */
+          var ok = function (t) { return isInt(t) && t > 0 && t <= Date.now(); };
+          if (!ok(x.updated)) return;
+          p.updated = x.updated; if (ok(x.created)) p.created = x.created;
+          return dbPutAsIs(p);
+        });
       });
     }, Promise.resolve());
-  }).then(function () { $("impMsg").textContent = say(); $("impText").value = ""; renderHome(); },
+  }).then(function () { restoreBackup.ok = true; $("impMsg").textContent = say(); $("impText").value = ""; renderHome(); },
     function (e) { $("impMsg").textContent = (added ? "Restored " + added + ", then stopped: " : "") + ((e && e.message) || "Could not restore the backup."); renderHome(); });
 }
 function importText(text) {
   var o;
   try { o = JSON.parse(text); } catch (e) { $("impMsg").textContent = "That file could not be read as a project."; return; }
   var list = o && o.format === "knit-backup" && Array.isArray(o.projects) ? o.projects : [o];
-  if (list.length > 60) { $("impMsg").textContent = "That backup has too many projects."; return; }
-  if (o && list === o.projects) { restoreBackup(list); return; }
+  if (list.length > (o && list === o.projects ? 500 : 60)) { $("impMsg").textContent = "That backup has too many projects."; return; }
+  if (o && list === o.projects) return restoreBackup(list);
   var done = 0;
   list.reduce(function (pr, x) { return pr.then(function () { return addProject(x).then(function () { done++; }); }); }, Promise.resolve()).then(function () {
     $("impMsg").textContent = "Imported " + done + (done === 1 ? " project." : " projects."); $("impText").value = ""; renderHome();
@@ -778,6 +792,7 @@ function importText(text) {
 }
 $("impFile").addEventListener("change", function () {
   var f = $("impFile").files && $("impFile").files[0]; if (!f) return;
+  if (fullBackup.isZip(f)) { fullBackup.restore(f).then(function () { $("impFile").value = ""; }); return; }
   if (f.size > 8 * 1024 * 1024) { $("impMsg").textContent = "That file is too big for a project."; return; }
   var rd = new FileReader();
   rd.onload = function () { importText(String(rd.result)); $("impFile").value = ""; };
@@ -1154,6 +1169,7 @@ pageReady.then(function () { return listReady; }).then(function () {
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
+<script src="fullbackup.js"></script>
 <script src="extras.js"></script>
 <script src="extras2.js"></script>
 <script src="extras3.js"></script>

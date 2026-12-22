@@ -323,7 +323,7 @@ function paintPhotos() {
   } } });
   photoBox.appendChild(grid);
   photoBox.appendChild(h("div", { "class": "row sp" }, [h("label", { "class": "btn2 primary" }, ["Add a photo", pick])]));
-  photoBox.appendChild(h("p", { "class": "hint", text: "Photos stay on this phone and are not part of the text backup." }));
+  photoBox.appendChild(h("p", { "class": "hint", text: "Photos stay on this phone. A full backup includes them." }));
 }
 function paintPlan() {
   var p = cur, x = X(p); planBox.textContent = "";
@@ -516,9 +516,10 @@ parseProject = function (o) {
 /* the all-projects backup (buildBackup in index.html) also carries the yarn stash and activity */
 var baseImport = importText;
 importText = function (text) {
+  var work;
   try {
     var o = JSON.parse(text);
-    if (o && o.format === "knit-backup") loadExtras().then(function () {
+    if (o && o.format === "knit-backup") work = loadExtras().then(function () {
       (Array.isArray(o.stash) ? o.stash : []).slice(0, 500).forEach(function (y) {
         if (y && y.id && !stash.items.some(function (q) { return q.id === y.id; })) stash.items.push({ id: String(y.id), name: String(y.name || "Yarn").slice(0, 80), color: String(y.color || "").slice(0, 80), weight: String(y.weight || "").slice(0, 80), n: Math.max(0, y.n | 0), hex: /^#[0-9a-f]{6}$/i.test(y.hex) ? y.hex : "#eb88b1" });
       });
@@ -526,7 +527,7 @@ importText = function (text) {
       return Promise.all([filePut(stash), filePut(activity)]).then(paintHome);
     });
   } catch (e) {}
-  baseImport(text);
+  return Promise.all([baseImport(text), work]);
 };
 
 /* keep the knitting screen simple: every extra lives behind one "More" button */

@@ -173,15 +173,16 @@ parseProject = function (o) {
 };
 var baseImport2 = importText;
 importText = function (text) {
+  var work;
   try {
     var o = JSON.parse(text);
-    if (o && o.format === "knit-backup" && Array.isArray(o.tools)) loadExtras().then(function () {
+    if (o && o.format === "knit-backup" && Array.isArray(o.tools)) work = loadExtras().then(function () {
       stash.tools = stash.tools || [];
       o.tools.slice(0, 200).forEach(function (t) { if (t && t.id && !stash.tools.some(function (q) { return q.id === t.id; })) stash.tools.push({ id: String(t.id), name: String(t.name || "Tool").slice(0, 80), size: String(t.size || "").slice(0, 40), use: String(t.use || "").slice(0, 80) }); });
       return filePut(stash);
     });
   } catch (e) {}
-  baseImport2(text);
+  return Promise.all([baseImport2(text), work]);
 };
 
 /* ---------- beginner help: tap a word to learn it, and the Oops guide ---------- */
