@@ -451,7 +451,7 @@ function toExport(p) {
   var rec = {}, marks = {};
   Object.keys(p.progress.rec).forEach(function (k) { rec[k] = p.progress.rec[k]; });
   Object.keys(p.progress.marks).forEach(function (k) { marks[k] = p.progress.marks[k]; });
-  var o = { format: "knit-project", version: 1, name: p.name, texts: p.data.texts, sections: p.data.sections.map(function (s) { return { name: s.name, note: s.note, startSide: s.startSide, rows: s.rows }; }), progress: { idx: p.progress.idx, rec: rec, marks: marks } };
+  var o = { format: "knit-project", version: 1, id: p.id, name: p.name, texts: p.data.texts, sections: p.data.sections.map(function (s) { return { name: s.name, note: s.note, startSide: s.startSide, rows: s.rows }; }), progress: { idx: p.progress.idx, rec: rec, marks: marks } };
   ["st", "stTarget", "stAuto", "stShow"].forEach(function (k) { if (p.progress[k] !== undefined && p.progress[k] !== null) o.progress[k] = p.progress[k]; });
   ["plain", "incText", "decText"].forEach(function (k) { if (p.data[k]) o[k] = p.data[k]; });
   return o;
@@ -657,11 +657,18 @@ function renderSt(p, finished) {
   if (document.activeElement !== $("stTarget")) $("stTarget").value = t || "";
 }
 function stReset(p) { if (stOn(p) && p.progress.stAuto !== false) p.progress.st = 0; }
+/* Working the last row marks a project Done; going back into it puts it In progress again. */
+function syncStatus(p, was) {
+  var x = p.x || (p.x = {}), now = p.progress.idx >= p.rows.length;
+  if (now && !was) { x.status = "Done"; delete x.stSet; }
+  else if (was && !now && x.status === "Done") { x.status = "In progress"; delete x.stSet; }
+}
 function setIdx(n) {
-  var total = cur.rows.length;
+  var total = cur.rows.length, was = cur.progress.idx >= total;
   n = Math.max(0, Math.min(total, n));
   if (n === cur.progress.idx) { render(); return; }
   cur.progress.idx = n;
+  syncStatus(cur, was);
   render(); saveSoon();
   try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
 }
@@ -727,15 +734,43 @@ $("fileIn").addEventListener("change", function () {
 });
 $("fileDel").addEventListener("click", function () { fileDelete(cur.id).then(loadFile); });
 
-function addProject(obj) {
+function addProject(obj, id) {
   var p = parseProject(obj);
+  if (id) p.id = id;
   return dbPut(p).then(function () { projects.push(p); $("storeWarn").hidden = true; return p; });
+}
+/* Restoring a backup: a project that is already on this phone is left exactly as it is, never copied or replaced.
+   Backups made before projects carried their id are matched by name and parts, each phone project at most once. */
+function backupId(x) { return x && typeof x.id === "string" && /^p[a-z0-9]{6,30}$/.test(x.id) ? x.id : null; }
+function restoreBackup(list) {
+  var sig = function (name, secs) { return JSON.stringify([name, (Array.isArray(secs) ? secs : []).map(function (s) { return s && s.name; })]); };
+  var added = 0, kept = 0;
+  var say = function () {
+    return [added || !kept ? "Restored " + plural(added, "project") + "." : "", kept ? (added ? "" : "Nothing to restore: ") + plural(kept, "project") + (kept === 1 ? " was" : " were") + " already on this phone and stayed as " + (kept === 1 ? "it was." : "they were.") : ""].filter(Boolean).join(" ");
+  };
+  return dbAll().then(function (have) {
+    var ids = {}, free = [];
+    have.forEach(function (p) { ids[p.id] = 1; });
+    var inBackup = {};
+    list.forEach(function (x) { var id = backupId(x); if (id) inBackup[id] = 1; });
+    have.forEach(function (p) { if (!inBackup[p.id]) free.push(sig(p.name, p.data.sections)); });
+    return list.reduce(function (pr, x) {
+      return pr.then(function () {
+        var id = backupId(x), at;
+        if (id) { if (ids[id]) { kept++; return; } }
+        else if (x && (at = free.indexOf(sig(x.name, x.sections))) >= 0) { free.splice(at, 1); kept++; return; }
+        return addProject(x, id).then(function (p) { ids[p.id] = 1; added++; });
+      });
+    }, Promise.resolve());
+  }).then(function () { $("impMsg").textContent = say(); $("impText").value = ""; renderHome(); },
+    function (e) { $("impMsg").textContent = (added ? "Restored " + added + ", then stopped: " : "") + ((e && e.message) || "Could not restore the backup."); renderHome(); });
 }
 function importText(text) {
   var o;
   try { o = JSON.parse(text); } catch (e) { $("impMsg").textContent = "That file could not be read as a project."; return; }
   var list = o && o.format === "knit-backup" && Array.isArray(o.projects) ? o.projects : [o];
   if (list.length > 60) { $("impMsg").textContent = "That backup has too many projects."; return; }
+  if (o && list === o.projects) { restoreBackup(list); return; }
   var done = 0;
   list.reduce(function (pr, x) { return pr.then(function () { return addProject(x).then(function () { done++; }); }); }, Promise.resolve()).then(function () {
     $("impMsg").textContent = "Imported " + done + (done === 1 ? " project." : " projects."); $("impText").value = ""; renderHome();
@@ -847,9 +882,13 @@ function applyItems(p, items) {
   Object.keys(p.progress.rec).forEach(function (o) { if (map[o]) rec[map[o]] = p.progress.rec[o]; });
   Object.keys(p.progress.marks).forEach(function (o) { if (map[o]) marks[map[o]] = p.progress.marks[o]; });
   p.undo = JSON.stringify({ data: p.data, progress: p.progress });
+  var old = p.progress, wasDone = old.idx >= oldTotal, counterOn = stOn(p);
   secs.forEach(function (s, j) { s.rows = buckets[j]; });
   p.progress = { idx: newIdx, rec: rec, marks: marks };
-  compactTexts(p); expand(p); render(); saveSoon(); editInit();
+  /* the stitch counter is not part of the pattern, so it stays as it was */
+  ["st", "stTarget", "stAuto", "stShow"].forEach(function (k) { if (old[k] !== undefined) p.progress[k] = old[k]; });
+  if (counterOn) p.progress.stShow = true;
+  compactTexts(p); expand(p); syncStatus(p, wasDone); render(); saveSoon(); editInit();
   return null;
 }
 function finishEdit(err, ok) {
@@ -1025,6 +1064,7 @@ function doEditRow() {
   var txt = $("edText").value.trim().slice(0, 800), sv = $("edSts").value.trim(), s = null;
   if (sv !== "") { s = parseInt(sv, 10); if (isNaN(s) || s < 0 || s > 2000) { finishEdit("The stitch count must be 0 to 2000, or empty."); return; } }
   if (!txt) { finishEdit("The row needs some instructions."); return; }
+  if (stOn(p)) p.progress.stShow = true; /* a simple counter shows it by default; giving a row text must not hide it */
   items[n - 1].r[0] = textIdx(p, txt); items[n - 1].r[1] = s;
   if (s === null) items[n - 1].r[2] = null;
   finishEdit(applyItems(p, items), "Saved row " + n + ".");
@@ -1091,9 +1131,9 @@ $("shGo").addEventListener("click", doShift);
 $("wCalc").addEventListener("click", doWidth);
 $("edUndo").addEventListener("click", function () {
   var p = cur; if (!p || !p.undo) return;
-  var s = JSON.parse(p.undo);
+  var s = JSON.parse(p.undo), was = p.progress.idx >= p.rows.length;
   p.data = s.data; p.progress = s.progress; p.undo = null;
-  expand(p); render(); saveSoon(); editInit();
+  expand(p); syncStatus(p, was); render(); saveSoon(); editInit();
   $("edMsg").textContent = "Undone.";
 });
 

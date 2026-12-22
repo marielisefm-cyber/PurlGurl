@@ -229,12 +229,19 @@ filePut = function (rec) {
   return basePut15(rec).then(function (r) {
     basePut15({ id: photoId(p), blob: original, _traced: true });
     window.traceBlob(original).then(function (lines) {
+      if (projects.indexOf(p) < 0 || !X(p).pic) return; /* deleted while it was being traced */
       return basePut15({ id: picId(p), blob: lines, _traced: true }).then(function () {
         X(p).traced = 1; saveSoon(); refresh(p); flashSaved(true);
       });
     }, function () { X(p).traced = 0; });
     return r;
   });
+};
+/* the original photo goes when the picture does: on Remove photo, and when the project is deleted */
+var baseFileDel15 = fileDelete;
+fileDelete = function (id) {
+  var m = /^(.+):pic$/.exec(String(id));
+  return m ? baseFileDel15(m[1] + ":photo").then(function () { return baseFileDel15(id); }) : baseFileDel15(id);
 };
 /* a switch between the drawing and the photo, on the Pattern photo card */
 var baseLive15 = renderExtrasLive;

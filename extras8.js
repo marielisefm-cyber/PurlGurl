@@ -179,7 +179,7 @@ function paintBoard() {
       sel.value = s;
       sel.addEventListener("change", function () {
         if (sel.value === s) return;
-        X(p).status = sel.value; dbPut(p).then(function () { flashSaved(true); paintBoard(); }, function () { flashSaved(false); });
+        X(p).status = sel.value; X(p).stSet = 1; dbPut(p).then(function () { flashSaved(true); paintBoard(); }, function () { flashSaved(false); });
       });
       col.appendChild(h("div", { "class": "bcard" }, [
         h("button", { type: "button", "class": "bn", text: p.name, on: { click: function () { openProject(p.id); } } }),

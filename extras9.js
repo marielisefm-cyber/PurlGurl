@@ -27,7 +27,8 @@ function fixHead() {
   vb.parentNode.insertBefore(head, vb); head.appendChild(vb);
 }
 function fixCont() {
-  var cur = projects.filter(function (p) { var s = statusOf(p); return s !== "Done" && s !== "Frogged" && s !== "On hold"; })[0] || projects[0];
+  var open = projects.filter(function (p) { var s = statusOf(p); return !isArch(p) && s !== "Done" && s !== "Frogged"; });
+  var cur = open.filter(function (p) { return statusOf(p) !== "On hold"; })[0] || open[0];
   cont.textContent = ""; if (!cur) return;
   var pi = pInfo(cur); if (!cur.rows) expand(cur);
   var idx = cur.progress.idx, done = idx >= pi.total, r = cur.rows[Math.min(idx, pi.total - 1)];

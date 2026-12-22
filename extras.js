@@ -25,7 +25,12 @@ function X(p) {
   x.counters = x.counters || []; x.notes = x.notes || {}; x.photos = x.photos || []; x.ms = x.ms || 0;
   return x;
 }
-function statusOf(p) { return X(p).status || (p.progress.idx >= p.data.sections.reduce(function (a, s) { return a + s.rows.length; }, 0) ? "Done" : p.progress.idx ? "In progress" : "Not started"); }
+/* A status you picked yourself (stSet) always wins. Otherwise a project with every row worked is Done, even if an older version saved it as In progress. */
+function statusOf(p) {
+  var x = X(p), fin = p.progress.idx >= p.data.sections.reduce(function (a, s) { return a + s.rows.length; }, 0);
+  if (fin && !x.stSet && (x.status === "In progress" || x.status === "Not started")) return "Done";
+  return x.status || (fin ? "Done" : p.progress.idx ? "In progress" : "Not started");
+}
 
 /* ---------- activity log and yarn stash ---------- */
 var activity = { id: "__activity", days: {}, last: 0 }, stash = { id: "__stash", items: [] };
@@ -125,7 +130,8 @@ renderHome = function () {
     });
   });
   cont.textContent = "";
-  var cur1 = projects.filter(function (p) { return statusOf(p) !== "Done" && statusOf(p) !== "Frogged" && statusOf(p) !== "On hold"; })[0] || projects[0];
+  var open1 = projects.filter(function (p) { return !(p.x && p.x.archived) && statusOf(p) !== "Done" && statusOf(p) !== "Frogged"; });
+  var cur1 = open1.filter(function (p) { return statusOf(p) !== "On hold"; })[0] || open1[0];
   if (cur1) {
     var pi = pInfo(cur1);
     cont.appendChild(h("div", { "class": "card cont" }, [
@@ -321,7 +327,7 @@ function paintPhotos() {
 }
 function paintPlan() {
   var p = cur, x = X(p); planBox.textContent = "";
-  var sel = h("select", { "aria-label": "Status", on: { change: function () { x.status = sel.value; saveSoon(); } } }, STATUS.map(function (s) { return h("option", { value: s, text: s }); }));
+  var sel = h("select", { "aria-label": "Status", on: { change: function () { x.status = sel.value; x.stSet = 1; saveSoon(); } } }, STATUS.map(function (s) { return h("option", { value: s, text: s }); }));
   sel.value = statusOf(p);
   var left = h("span", { "class": "hint", text: x.due ? dueText(x.due) : "" });
   var due = h("input", { type: "date", "aria-label": "Finish by", on: { change: function () { x.due = due.value || undefined; left.textContent = x.due ? dueText(x.due) : ""; saveSoon(); } } });
@@ -496,7 +502,7 @@ parseProject = function (o) {
   if (s && typeof s === "object") {
     if (Array.isArray(s.counters)) x.counters = s.counters.slice(0, 30).map(function (c) { return { name: String(c && c.name || "Counter").slice(0, 30), v: Math.max(0, parseInt(c && c.v, 10) || 0) }; });
     Object.keys(s.notes || {}).forEach(function (k) { if (+k >= 1 && typeof s.notes[k] === "string") x.notes[+k] = s.notes[k].slice(0, 300); });
-    if (STATUS.indexOf(s.status) >= 0) x.status = s.status;
+    if (STATUS.indexOf(s.status) >= 0) { x.status = s.status; if (s.stSet) x.stSet = 1; }
     if (SHAPES[s.shape]) x.shape = s.shape;
     if (Array.isArray(s.stripes) && s.stripes.every(function (c) { return /^#[0-9a-f]{6}$/i.test(c); })) x.stripes = s.stripes.slice(0, 3);
     if (/^\d{4}-\d\d-\d\d$/.test(s.due)) x.due = s.due;
