@@ -28,6 +28,8 @@ function fixHead() {
 }
 function fixCont() {
   var open = projects.filter(function (p) { var s = statusOf(p); return !isArch(p) && s !== "Done" && s !== "Frogged"; });
+  var last = function (p) { return p.updated || p.created || 0; };
+  open.sort(function (a, b) { return last(b) - last(a); });
   var cur = open.filter(function (p) { return statusOf(p) !== "On hold"; })[0] || open[0];
   cont.textContent = ""; if (!cur) return;
   var pi = pInfo(cur); if (!cur.rows) expand(cur);

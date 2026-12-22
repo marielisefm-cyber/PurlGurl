@@ -47,7 +47,7 @@ function paintLine() { line.textContent = ago() + "."; }
 var saveBtn = btn("Save backup file", saveFlow, "primary");
 (function () {
   var old = det.querySelector("p.hint");
-  if (old) old.textContent = "Everything lives on this phone only. Save a backup file every couple of weeks and keep it in Files or iCloud. To restore it, open the file, copy the text and paste it into Import by pasting text. Pattern files and photos are not in the backup.";
+  if (old) old.textContent = "Everything lives on this phone only. Save a backup file every couple of weeks and keep it in Files or iCloud. To restore it, tap Import file and pick your backup file. If you kept the backup as text, use Import by pasting text. Pattern files and photos are not in the backup.";
   det.insertBefore(h("div", { "class": "row sp" }, [saveBtn, shareBtn]), det.querySelector("p.hint").nextSibling);
   det.insertBefore(line, det.querySelector(".row.sp").nextSibling);
   paintLine();

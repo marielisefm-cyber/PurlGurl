@@ -1141,8 +1141,13 @@ $("edUndo").addEventListener("click", function () {
 function loadList() {
   return dbAll().then(function (list) { projects = list || []; });
 }
+/* Draw nothing until the extras files have run: they build the real home screen, and a fast database could otherwise beat them to it. */
+var pageReady = new Promise(function (res) {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", res); else res();
+});
 dbp = openDb();
-dbp.then(loadList).then(function () {
+var listReady = dbp.then(loadList);
+pageReady.then(function () { return listReady; }).then(function () {
   var id = (location.hash || "").slice(1);
   if (id && projects.some(function (x) { return x.id === id; })) openProject(id); else renderHome();
 }, function () { $("storeWarn").hidden = false; saveOk = false; projects = []; renderHome(); });
